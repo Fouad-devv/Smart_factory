@@ -1,0 +1,11 @@
+# ACL for Cold Chain Monitoring MQTT Broker
+
+# Simulator: can publish sensor data, subscribe to nothing
+user simulator
+topic write coldchain/#
+
+# Core service: can subscribe to all telemetry, publish to status
+user core
+topic read coldchain/#
+topic write coldchain/+/+/status
+topic readwrite $SYS/#

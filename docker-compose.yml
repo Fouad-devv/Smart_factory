@@ -1,0 +1,229 @@
+version: "3.9"
+
+networks:
+  coldchain-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  odoo-data:
+  odoo-addons:
+  ai-models:
+
+# ─────────────────────────────────────────────────────────────
+# INFRASTRUCTURE
+# ─────────────────────────────────────────────────────────────
+services:
+
+  # PostgreSQL 16 + TimescaleDB — hosts all three databases
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: coldchain-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    networks:
+      - coldchain-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Keycloak 24 — Identity & Access Management
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: coldchain-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${KEYCLOAK_DB:-keycloak_db}
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_HOSTNAME: localhost
+      KC_HTTP_PORT: 8180
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    ports:
+      - "8180:8180"
+    volumes:
+      - ./keycloak/realm:/opt/keycloak/data/import:ro
+    networks:
+      - coldchain-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8180/health/ready || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  # Eclipse Mosquitto 2 — MQTT Broker
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: coldchain-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/config/passwd:/mosquitto/config/passwd:ro
+      - ./mosquitto/config/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+    networks:
+      - coldchain-net
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 1883 -t '$$SYS/#' -C 1 -i healthcheck -u ${MQTT_CORE_USER} -P ${MQTT_CORE_PASSWORD} 2>/dev/null | head -c1 | grep -q '' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Odoo 17 Community + cold_chain module
+  odoo:
+    image: odoo:17
+    container_name: coldchain-odoo
+    restart: unless-stopped
+    environment:
+      HOST: postgres
+      PORT: 5432
+      USER: ${POSTGRES_USER}
+      PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "8069:8069"
+    volumes:
+      - odoo-data:/var/lib/odoo
+      - ./odoo-addons:/mnt/extra-addons:ro
+      - ./odoo/odoo.conf:/etc/odoo/odoo.conf:ro
+    networks:
+      - coldchain-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8069/web/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+# ─────────────────────────────────────────────────────────────
+# SERVICES DEVELOPED BY THE TEAM
+# ─────────────────────────────────────────────────────────────
+
+  # API Gateway — Spring Cloud Gateway (port 8080)
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    container_name: coldchain-gateway
+    restart: unless-stopped
+    environment:
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://keycloak:8180}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-coldchain}
+      CORE_HOST: ${CORE_HOST:-core}
+      CORE_PORT: ${CORE_PORT:-8081}
+    ports:
+      - "8080:8080"
+    networks:
+      - coldchain-net
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Core Service — Spring Boot (port 8081) [other team member]
+  core:
+    build:
+      context: ./core-service
+      dockerfile: Dockerfile
+    container_name: coldchain-core
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${COLDCHAIN_DB:-coldchain_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      MQTT_HOST: ${MQTT_HOST:-mosquitto}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USERNAME: ${MQTT_CORE_USER:-core}
+      MQTT_PASSWORD: ${MQTT_CORE_PASSWORD}
+      AI_HOST: ${AI_HOST:-ai}
+      AI_PORT: ${AI_PORT:-8000}
+      ODOO_SYNC_HOST: odoo-sync
+      ODOO_SYNC_PORT: 8082
+    networks:
+      - coldchain-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+
+  # Odoo Sync — Spring Boot (internal, port 8082)
+  odoo-sync:
+    build:
+      context: ./odoo-sync
+      dockerfile: Dockerfile
+    container_name: coldchain-odoo-sync
+    restart: unless-stopped
+    environment:
+      ODOO_HOST: ${ODOO_HOST:-odoo}
+      ODOO_PORT: ${ODOO_PORT:-8069}
+      ODOO_DB: ${ODOO_DB_NAME:-odoo}
+      ODOO_USER: ${ODOO_TECH_USER}
+      ODOO_PASSWORD: ${ODOO_TECH_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${COLDCHAIN_DB:-coldchain_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - coldchain-net
+    depends_on:
+      odoo:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # AI Service — FastAPI (internal, port 8000) [other team member]
+  ai:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: coldchain-ai
+    restart: unless-stopped
+    volumes:
+      - ai-models:/app/models
+    networks:
+      - coldchain-net
+
+  # Sensor Simulator — Python (port 8090) [other team member]
+  simulator:
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    container_name: coldchain-simulator
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: ${MQTT_HOST:-mosquitto}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USERNAME: ${MQTT_SIMULATOR_USER:-simulator}
+      MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD}
+    ports:
+      - "8090:8090"
+    networks:
+      - coldchain-net
+    depends_on:
+      mosquitto:
+        condition: service_healthy

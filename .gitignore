@@ -1,0 +1,55 @@
+# Environment
+.env
+*.env.local
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+.mvn/
+!.mvn/wrapper/maven-wrapper.jar
+!.mvn/wrapper/maven-wrapper.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.suo
+*.user
+
+# Node / React Native
+node_modules/
+.expo/
+dist/
+build/
+*.apk
+*.aab
+*.ipa
+.expo-shared/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+*.joblib
+
+# Docker
+postgres-data/
+odoo-data/
+keycloak-data/
+
+# Mosquitto
+mosquitto/data/*.db
+mosquitto/log/*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+*.pem
+*.key
+*.p12
