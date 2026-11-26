@@ -4,8 +4,9 @@
 user simulator
 topic write coldchain/#
 
-# Core service: can subscribe to all telemetry, publish to status
+# Core service: can subscribe to all telemetry, publish to status and health probe
 user core
 topic read coldchain/#
 topic write coldchain/+/+/status
+topic write health
 topic readwrite $SYS/#
