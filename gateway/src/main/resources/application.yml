@@ -1,0 +1,151 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: coldchain-gateway
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:coldchain}
+          jwk-set-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:coldchain}/protocol/openid-connect/certs
+
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          "[/**]":
+            allowed-origins:
+              - "http://localhost:3000"
+              - "exp://localhost:8081"
+            allowed-methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            allowed-headers: ["*"]
+            allow-credentials: true
+            max-age: 3600
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+        - name: RequestRateLimiter
+          args:
+            redis-rate-limiter.replenishRate: 100
+            redis-rate-limiter.burstCapacity: 200
+            redis-rate-limiter.requestedTokens: 1
+
+      routes:
+        # ── Cold Units (reference data) ───────────────────────
+        - id: units-route
+          uri: http://${CORE_HOST:core}:${CORE_PORT:8081}
+          predicates:
+            - Path=/api/v1/units/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: core-cb
+                fallbackUri: forward:/fallback/unavailable
+            - RewritePath=/api/v1/units/(?<segment>.*), /api/v1/units/$\{segment}
+
+        # ── Readings (time-series) ─────────────────────────────
+        - id: readings-route
+          uri: http://${CORE_HOST:core}:${CORE_PORT:8081}
+          predicates:
+            - Path=/api/v1/readings/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: core-cb
+                fallbackUri: forward:/fallback/unavailable
+
+        # ── Alerts ────────────────────────────────────────────
+        - id: alerts-route
+          uri: http://${CORE_HOST:core}:${CORE_PORT:8081}
+          predicates:
+            - Path=/api/v1/alerts/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: core-cb
+                fallbackUri: forward:/fallback/unavailable
+
+        # ── Excursions ────────────────────────────────────────
+        - id: excursions-route
+          uri: http://${CORE_HOST:core}:${CORE_PORT:8081}
+          predicates:
+            - Path=/api/v1/excursions/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: core-cb
+                fallbackUri: forward:/fallback/unavailable
+
+        # ── Predictions (IA results cached in core) ───────────
+        - id: predictions-route
+          uri: http://${CORE_HOST:core}:${CORE_PORT:8081}
+          predicates:
+            - Path=/api/v1/predictions/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: core-cb
+                fallbackUri: forward:/fallback/unavailable
+
+        # ── Lots (via Odoo sync read cache) ───────────────────
+        - id: lots-route
+          uri: http://${ODOO_SYNC_HOST:odoo-sync}:${ODOO_SYNC_PORT:8082}
+          predicates:
+            - Path=/api/v1/lots/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: odoo-sync-cb
+                fallbackUri: forward:/fallback/unavailable
+
+        # ── Quality decisions (Odoo sync) ─────────────────────
+        - id: quality-route
+          uri: http://${ODOO_SYNC_HOST:odoo-sync}:${ODOO_SYNC_PORT:8082}
+          predicates:
+            - Path=/api/v1/quality/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: odoo-sync-cb
+                fallbackUri: forward:/fallback/unavailable
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    org.springframework.security: INFO
+    ma.ensa.coldchain: DEBUG
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      core-cb:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        waitDurationInOpenState: 10s
+        failureRateThreshold: 50
+      odoo-sync-cb:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        waitDurationInOpenState: 30s
+        failureRateThreshold: 50
