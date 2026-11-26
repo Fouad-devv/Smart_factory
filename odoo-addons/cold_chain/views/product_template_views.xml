@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Add Cold Chain tab to product form -->
+    <record id="view_product_template_cold_chain" model="ir.ui.view">
+        <field name="name">product.template.cold.chain</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="Cold Chain" name="cold_chain">
+                    <group string="Temperature Thresholds">
+                        <field name="temp_min" widget="float" digits="[6,1]"/>
+                        <field name="temp_max" widget="float" digits="[6,1]"/>
+                        <field name="max_excursion_min"/>
+                    </group>
+                    <group string="Degradation Model">
+                        <field name="q10_factor" widget="float" digits="[6,2]"/>
+                        <field name="requires_cold_chain" readonly="1"/>
+                    </group>
+                </page>
+            </notebook>
+        </field>
+    </record>
+</odoo>

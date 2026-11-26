@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Record rules: quality managers can write excursion-linked lots -->
+    <record id="rule_lot_quality_manager" model="ir.rule">
+        <field name="name">Stock Lot — Quality Manager full access</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="groups" eval="[(4, ref('stock.group_stock_manager'))]"/>
+        <field name="perm_read"   eval="True"/>
+        <field name="perm_write"  eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+</odoo>

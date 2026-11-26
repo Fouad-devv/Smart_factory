@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Root menu under Inventory -->
+    <menuitem id="menu_cold_chain_root"
+              name="Cold Chain"
+              parent="stock.menu_stock_root"
+              sequence="90"/>
+
+    <menuitem id="menu_cold_excursion"
+              name="Excursions"
+              parent="menu_cold_chain_root"
+              action="action_cold_excursion"
+              sequence="10"/>
+</odoo>

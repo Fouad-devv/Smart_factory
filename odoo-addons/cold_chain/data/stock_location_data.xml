@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Quarantine location under the main warehouse -->
+    <record id="location_quarantine" model="stock.location">
+        <field name="name">Quarantine</field>
+        <field name="usage">internal</field>
+        <field name="complete_name">WH/Quarantine</field>
+        <field name="is_quarantine" eval="True"/>
+        <field name="active" eval="True"/>
+    </record>
+
+    <!-- Demo cold unit locations (matches simulator parc) -->
+    <record id="location_cf_a" model="stock.location">
+        <field name="name">CF-A — Vaccine Cold Room</field>
+        <field name="usage">internal</field>
+        <field name="is_cold_unit" eval="True"/>
+        <field name="cold_unit_code">CF-A</field>
+    </record>
+    <record id="location_cf_b" model="stock.location">
+        <field name="name">CF-B — Vaccine Cold Room</field>
+        <field name="usage">internal</field>
+        <field name="is_cold_unit" eval="True"/>
+        <field name="cold_unit_code">CF-B</field>
+    </record>
+    <record id="location_cf_c" model="stock.location">
+        <field name="name">CF-C — Dairy Cold Room</field>
+        <field name="usage">internal</field>
+        <field name="is_cold_unit" eval="True"/>
+        <field name="cold_unit_code">CF-C</field>
+    </record>
+    <record id="location_cf_d" model="stock.location">
+        <field name="name">CF-D — Frozen Products</field>
+        <field name="usage">internal</field>
+        <field name="is_cold_unit" eval="True"/>
+        <field name="cold_unit_code">CF-D</field>
+    </record>
+</odoo>
