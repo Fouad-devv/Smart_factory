@@ -30,6 +30,7 @@ to support the Cold Chain Monitoring microservices platform:
         'views/product_template_views.xml',
         'views/stock_lot_views.xml',
         'views/cold_excursion_views.xml',
+        'views/maintenance_equipment_views.xml',
         'views/menus.xml',
     ],
     'installable': True,
