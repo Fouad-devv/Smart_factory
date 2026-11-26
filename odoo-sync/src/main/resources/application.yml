@@ -44,6 +44,10 @@ management:
     health:
       show-details: always
 
+core:
+  host: ${CORE_HOST:core}
+  port: ${CORE_PORT:8081}
+
 outbox:
   processor:
     fixed-rate-ms: 60000

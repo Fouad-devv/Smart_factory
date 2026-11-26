@@ -217,6 +217,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${COLDCHAIN_DB:-coldchain_db}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      CORE_HOST: ${CORE_HOST:-core}
+      CORE_PORT: ${CORE_PORT:-8081}
     networks:
       - coldchain-net
     depends_on:
