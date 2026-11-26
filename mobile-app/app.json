@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Cold Chain",
+    "slug": "coldchain-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1A56DB"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ma.ensa.coldchain"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1A56DB"
+      },
+      "package": "ma.ensa.coldchain",
+      "permissions": ["CAMERA", "RECEIVE_BOOT_COMPLETED", "VIBRATE"]
+    },
+    "plugins": [
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#1A56DB" }],
+      ["expo-camera", { "cameraPermission": "Allow Cold Chain to scan lot QR codes." }]
+    ],
+    "scheme": "coldchain",
+    "extra": {
+      "keycloakUrl": "http://10.0.2.2:8180",
+      "keycloakRealm": "coldchain",
+      "keycloakClientId": "mobile-app",
+      "apiBaseUrl": "http://10.0.2.2:8080",
+      "wsUrl": "ws://10.0.2.2:8080/ws"
+    },
+    "eas": {
+      "projectId": "coldchain-ensa"
+    }
+  }
+}
