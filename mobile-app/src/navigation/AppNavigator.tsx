@@ -4,25 +4,26 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
-import LoginScreen       from '../screens/LoginScreen';
-import DashboardScreen   from '../screens/DashboardScreen';
-import AlertsScreen      from '../screens/AlertsScreen';
-import ProfileScreen     from '../screens/ProfileScreen';
-import UnitDetailScreen  from '../screens/UnitDetailScreen';
+import LoginScreen          from '../screens/LoginScreen';
+import DashboardScreen      from '../screens/DashboardScreen';
+import AlertsScreen         from '../screens/AlertsScreen';
+import ProfileScreen        from '../screens/ProfileScreen';
+import UnitDetailScreen     from '../screens/UnitDetailScreen';
+import ScanLotScreen        from '../screens/ScanLotScreen';
+import QualityDecisionScreen from '../screens/QualityDecisionScreen';
 
 const Tab   = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
+const HEADER = {
+  headerStyle:      { backgroundColor: '#1A56DB' },
+  headerTintColor:  '#fff',
+  headerTitleStyle: { fontWeight: '700' as const },
+};
+
 function MainTabs() {
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerStyle:        { backgroundColor: '#1A56DB' },
-        headerTintColor:    '#fff',
-        headerTitleStyle:   { fontWeight: '700' },
-        tabBarActiveTintColor: '#1A56DB',
-      }}
-    >
+    <Tab.Navigator screenOptions={{ ...HEADER, tabBarActiveTintColor: '#1A56DB' }}>
       <Tab.Screen
         name="Dashboard"
         component={DashboardScreen}
@@ -37,6 +38,14 @@ function MainTabs() {
         options={{
           title: 'Alerts',
           tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>🔔</Text>,
+        }}
+      />
+      <Tab.Screen
+        name="Scan"
+        component={ScanLotScreen}
+        options={{
+          title: 'Scan Lot',
+          tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>📷</Text>,
         }}
       />
       <Tab.Screen
@@ -66,8 +75,12 @@ function AppStack() {
       <Stack.Screen
         name="UnitDetail"
         component={UnitDetailScreen}
-        options={{ title: 'Unit Detail', headerStyle: { backgroundColor: '#1A56DB' },
-          headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' } }}
+        options={{ title: 'Unit Detail', ...HEADER }}
+      />
+      <Stack.Screen
+        name="QualityDecision"
+        component={QualityDecisionScreen}
+        options={{ title: 'Quality Decision', ...HEADER }}
       />
     </Stack.Navigator>
   );

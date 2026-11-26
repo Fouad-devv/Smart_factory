@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
-import { alertsApi } from './api';
+import { pushApi } from './api';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -42,7 +42,7 @@ export async function registerPushToken(): Promise<string | null> {
   const token = (await Notifications.getExpoPushTokenAsync()).data;
 
   try {
-    await alertsApi.post('/push-tokens', { token });
+    await pushApi.registerToken(token);
   } catch (err) {
     console.warn('[Notifications] Failed to register token with server:', err);
   }

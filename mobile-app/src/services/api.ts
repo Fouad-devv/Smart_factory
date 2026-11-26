@@ -72,9 +72,20 @@ export const excursionsApi = {
 // ── Lots ──────────────────────────────────────────────────────
 
 export const lotsApi = {
-  getByQr: (lotName: string): Promise<Lot> =>
-    api.get(`/api/v1/lots/${lotName}`).then(r => r.data),
+  getByBarcode: (barcode: string): Promise<Lot> =>
+    api.get(`/api/v1/lots/by-barcode/${encodeURIComponent(barcode)}`).then(r => r.data),
 
   applyQualityDecision: (lotId: number, decision: 'released' | 'rejected', comment: string) =>
     api.post('/api/v1/quality/decision', { lot_id: lotId, decision, comment }).then(() => {}),
 };
+
+// ── Push token registration ───────────────────────────────────
+
+export const pushApi = {
+  registerToken: (token: string): Promise<void> =>
+    api.post('/api/v1/alerts/push-tokens', { token }).then(() => {}),
+};
+
+// ── Raw axios instance (for services that need direct access) ─
+
+export { api as rawApi };

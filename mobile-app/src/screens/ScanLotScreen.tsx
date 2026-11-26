@@ -1,24 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Camera, CameraView, BarcodeScanningResult } from 'expo-camera';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { lotsApi } from '../services/api';
-
-type LotSummary = {
-  id: number;
-  name: string;
-  productName: string;
-  qualityStatus: 'ok' | 'in_review' | 'released' | 'rejected';
-  expirationDate: string | null;
-  excursionCount: number;
-};
+import type { Lot } from '../types';
 
 const STATUS_COLORS: Record<string, string> = {
-  ok: '#22c55e',
+  ok:        '#22c55e',
   in_review: '#f59e0b',
-  released: '#3b82f6',
-  rejected: '#ef4444',
+  released:  '#3b82f6',
+  rejected:  '#ef4444',
 };
 
 export default function ScanLotScreen() {
@@ -33,12 +25,9 @@ export default function ScanLotScreen() {
     });
   }, []);
 
-  const { data: lot, isLoading, isError } = useQuery<LotSummary>({
-    queryKey: ['lot', scannedCode],
-    queryFn: async () => {
-      const res = await lotsApi.get<LotSummary>(`/by-barcode/${encodeURIComponent(scannedCode!)}`);
-      return res.data;
-    },
+  const { data: lot, isLoading, isError } = useQuery<Lot>({
+    queryKey: ['lot-barcode', scannedCode],
+    queryFn: () => lotsApi.getByBarcode(scannedCode!),
     enabled: !!scannedCode,
     retry: false,
   });
@@ -66,10 +55,7 @@ export default function ScanLotScreen() {
     return (
       <View style={styles.centered}>
         <Text style={styles.permissionText}>Camera permission is required to scan lot barcodes.</Text>
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => Camera.requestCameraPermissionsAsync()}
-        >
+        <TouchableOpacity style={styles.button} onPress={() => Camera.requestCameraPermissionsAsync()}>
           <Text style={styles.buttonText}>Grant Permission</Text>
         </TouchableOpacity>
       </View>
@@ -121,16 +107,15 @@ export default function ScanLotScreen() {
               <View style={styles.infoGrid}>
                 <InfoRow label="Expiration" value={lot.expirationDate ?? 'N/A'} />
                 <InfoRow label="Excursions" value={String(lot.excursionCount)} />
+                <InfoRow label="Location"   value={lot.locationCode} />
               </View>
 
               <View style={styles.actions}>
                 <TouchableOpacity
                   style={styles.button}
-                  onPress={() =>
-                    (navigation as any).navigate('LotDetail', { lotId: lot.id })
-                  }
+                  onPress={() => (navigation as any).navigate('QualityDecision', { lot })}
                 >
-                  <Text style={styles.buttonText}>View Full Detail</Text>
+                  <Text style={styles.buttonText}>Quality Decision</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.button, styles.secondaryButton]} onPress={handleRescan}>
                   <Text style={[styles.buttonText, styles.secondaryButtonText]}>Scan Another</Text>
@@ -157,18 +142,11 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f172a' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0f172a' },
   scanContainer: { flex: 1, position: 'relative' },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  overlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   scanFrame: {
-    width: 240,
-    height: 240,
-    borderWidth: 2,
-    borderColor: '#6366f1',
-    borderRadius: 12,
-    backgroundColor: 'transparent',
+    width: 240, height: 240,
+    borderWidth: 2, borderColor: '#6366f1',
+    borderRadius: 12, backgroundColor: 'transparent',
   },
   scanHint: { color: '#fff', marginTop: 16, fontSize: 14 },
   resultContainer: { flex: 1, padding: 24, justifyContent: 'center' },
@@ -176,20 +154,10 @@ const styles = StyleSheet.create({
   errorBox: { alignItems: 'center', gap: 12 },
   errorTitle: { color: '#ef4444', fontSize: 18, fontWeight: '600' },
   errorCode: { color: '#94a3b8', fontSize: 12 },
-  lotCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: 16,
-    padding: 20,
-    gap: 12,
-  },
+  lotCard: { backgroundColor: '#1e293b', borderRadius: 16, padding: 20, gap: 12 },
   lotName: { color: '#f8fafc', fontSize: 22, fontWeight: '700' },
   productName: { color: '#94a3b8', fontSize: 14 },
-  statusBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
+  statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   statusText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   infoGrid: { gap: 8 },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -197,11 +165,8 @@ const styles = StyleSheet.create({
   infoValue: { color: '#e2e8f0', fontSize: 14, fontWeight: '500' },
   actions: { gap: 10, marginTop: 8 },
   button: {
-    backgroundColor: '#6366f1',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 10,
-    alignItems: 'center',
+    backgroundColor: '#6366f1', paddingVertical: 12, paddingHorizontal: 24,
+    borderRadius: 10, alignItems: 'center',
   },
   buttonText: { color: '#fff', fontWeight: '600', fontSize: 15 },
   secondaryButton: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#475569' },
