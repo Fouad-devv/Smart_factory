@@ -168,6 +168,24 @@ public class OdooSyncService {
         log.info("Updated expiration_date for lot {} to {}", lotId, newExpirationDate);
     }
 
+    // ── Lot lookup by barcode / name ─────────────────────────
+
+    /**
+     * Fetch a single lot by its name (which is also the barcode / QR value).
+     * Returns a summary map or null when not found.
+     */
+    public Map<String, Object> fetchLotByName(String lotName) {
+        JsonNode rows = rpc.searchRead(
+            "stock.lot",
+            List.of(List.of("name", "=", lotName)),
+            List.of("id", "name", "product_id", "expiration_date",
+                    "quality_status", "location_id", "excursion_count")
+        );
+        if (rows == null || rows.isEmpty()) return null;
+        List<Map<String, Object>> list = jsonArrayToList(rows);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
     // ── Helpers ───────────────────────────────────────────────
 
     @SuppressWarnings("unchecked")
