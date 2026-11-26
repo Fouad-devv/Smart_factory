@@ -112,9 +112,18 @@ spring:
                 name: odoo-sync-cb
                 fallbackUri: forward:/fallback/unavailable
 
+        # ── WebSocket — real-time push from Core (STOMP) ──────
+        # Must use lb:// or plain ws:// — no circuit breaker on WS
+        - id: websocket-route
+          uri: ws://${CORE_HOST:core}:${CORE_PORT:8081}
+          predicates:
+            - Path=/ws/**
+          filters:
+            - RewritePath=/ws/(?<segment>.*), /ws/$\{segment}
+
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
+      host: ${REDIS_HOST:redis}
       port: ${REDIS_PORT:6379}
 
 management:

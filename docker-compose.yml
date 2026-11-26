@@ -9,6 +9,7 @@ volumes:
   odoo-data:
   odoo-addons:
   ai-models:
+  redis-data:
 
 # ─────────────────────────────────────────────────────────────
 # INFRASTRUCTURE
@@ -67,23 +68,45 @@ services:
       retries: 10
       start_period: 60s
 
-  # Eclipse Mosquitto 2 — MQTT Broker
+  # Redis 7 — Rate limiting store for API Gateway
+  redis:
+    image: redis:7-alpine
+    container_name: coldchain-redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis-data:/data
+    networks:
+      - coldchain-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Eclipse Mosquitto 2 — MQTT Broker (custom image generates passwd at startup)
   mosquitto:
-    image: eclipse-mosquitto:2
+    build:
+      context: ./mosquitto
+      dockerfile: Dockerfile
     container_name: coldchain-mosquitto
     restart: unless-stopped
+    environment:
+      MQTT_CORE_USER: ${MQTT_CORE_USER:-core}
+      MQTT_CORE_PASSWORD: ${MQTT_CORE_PASSWORD:-changeme}
+      MQTT_SIMULATOR_USER: ${MQTT_SIMULATOR_USER:-simulator}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:-changeme}
     ports:
       - "1883:1883"
     volumes:
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./mosquitto/config/passwd:/mosquitto/config/passwd:ro
       - ./mosquitto/config/acl:/mosquitto/config/acl:ro
       - ./mosquitto/data:/mosquitto/data
       - ./mosquitto/log:/mosquitto/log
     networks:
       - coldchain-net
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 1883 -t '$$SYS/#' -C 1 -i healthcheck -u ${MQTT_CORE_USER} -P ${MQTT_CORE_PASSWORD} 2>/dev/null | head -c1 | grep -q '' || exit 1"]
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -p 1883 -t health -m ping -u $$MQTT_CORE_USER -P $$MQTT_CORE_PASSWORD 2>/dev/null && echo ok"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -132,12 +155,18 @@ services:
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-coldchain}
       CORE_HOST: ${CORE_HOST:-core}
       CORE_PORT: ${CORE_PORT:-8081}
+      ODOO_SYNC_HOST: odoo-sync
+      ODOO_SYNC_PORT: 8082
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     ports:
       - "8080:8080"
     networks:
       - coldchain-net
     depends_on:
       keycloak:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
