@@ -238,6 +238,7 @@ services:
     build:
       context: ./ai-service
       dockerfile: Dockerfile
+      network: host
     container_name: coldchain-ai
     restart: unless-stopped
     volumes:
@@ -256,6 +257,7 @@ services:
     build:
       context: ./simulator
       dockerfile: Dockerfile
+      network: host
     container_name: coldchain-simulator
     restart: unless-stopped
     environment:
