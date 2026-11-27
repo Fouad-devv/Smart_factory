@@ -1,0 +1,52 @@
+package ma.ensa.coldchain.core.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+@Entity
+@Table(name = "cold_unit")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ColdUnit {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "unit_code", nullable = false, unique = true)
+    private String unitCode;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(name = "unit_type")
+    private String unitType;
+
+    @Column(name = "target_temp")
+    private Double targetTemp;
+
+    @Builder.Default
+    private String status = "ok";
+
+    @ManyToOne
+    @JoinColumn(name = "site_id")
+    private Site site;
+
+    @OneToMany(mappedBy = "unit")
+    private List<Sensor> sensors;
+}

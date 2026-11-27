@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: core-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:coldchain_db}
+    username: ${DB_USER:coldchain}
+    password: ${DB_PASS:coldchain}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+mqtt:
+  broker: tcp://${MQTT_HOST:localhost}:${MQTT_PORT:1883}
+  client-id: core-service-${random.uuid}
+  username: ${MQTT_CORE_USER:core}
+  password: ${MQTT_CORE_PASS:core}
+  topic: coldchain/#
+  qos: 1
+
+ai:
+  base-url: http://${AI_HOST:localhost}:${AI_PORT:8000}
+
+server:
+  port: 8080
+
+logging:
+  level:
+    ma.ensa.coldchain: DEBUG
