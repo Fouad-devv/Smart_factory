@@ -174,7 +174,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Core Service — Spring Boot (port 8081) [other team member]
+  # Core Service — Spring Boot (port 8081)
   core:
     build:
       context: ./core-service
@@ -182,17 +182,19 @@ services:
     container_name: coldchain-core
     restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${COLDCHAIN_DB:-coldchain_db}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      MQTT_HOST: ${MQTT_HOST:-mosquitto}
-      MQTT_PORT: ${MQTT_PORT:-1883}
-      MQTT_USERNAME: ${MQTT_CORE_USER:-core}
-      MQTT_PASSWORD: ${MQTT_CORE_PASSWORD}
-      AI_HOST: ${AI_HOST:-ai}
-      AI_PORT: ${AI_PORT:-8000}
-      ODOO_SYNC_HOST: odoo-sync
-      ODOO_SYNC_PORT: 8082
+      DB_HOST: postgres
+      DB_NAME: ${COLDCHAIN_DB:-coldchain_db}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASS: ${POSTGRES_PASSWORD}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_CORE_USER: ${MQTT_CORE_USER:-core}
+      MQTT_CORE_PASS: ${MQTT_CORE_PASSWORD:-changeme}
+      AI_HOST: ai
+      AI_PORT: 8000
+      SERVER_PORT: 8081
+    ports:
+      - "8081:8081"
     networks:
       - coldchain-net
     depends_on:
@@ -200,6 +202,12 @@ services:
         condition: service_healthy
       mosquitto:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   # Odoo Sync — Spring Boot (internal, port 8082)
   odoo-sync:
@@ -227,7 +235,7 @@ services:
       postgres:
         condition: service_healthy
 
-  # AI Service — FastAPI (internal, port 8000) [other team member]
+  # AI Service — FastAPI (internal, port 8000)
   ai:
     build:
       context: ./ai-service
@@ -238,8 +246,14 @@ services:
       - ai-models:/app/models
     networks:
       - coldchain-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
-  # Sensor Simulator — Python (port 8090) [other team member]
+  # Sensor Simulator — Python (port 8001, internal)
   simulator:
     build:
       context: ./simulator
@@ -247,12 +261,13 @@ services:
     container_name: coldchain-simulator
     restart: unless-stopped
     environment:
-      MQTT_HOST: ${MQTT_HOST:-mosquitto}
-      MQTT_PORT: ${MQTT_PORT:-1883}
-      MQTT_USERNAME: ${MQTT_SIMULATOR_USER:-simulator}
-      MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_SIM_USER: ${MQTT_SIMULATOR_USER:-simulator}
+      MQTT_SIM_PASS: ${MQTT_SIMULATOR_PASSWORD:-changeme}
+      PUBLISH_INTERVAL_SECONDS: 30
     ports:
-      - "8090:8090"
+      - "8001:8001"
     networks:
       - coldchain-net
     depends_on:
