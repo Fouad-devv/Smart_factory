@@ -1,0 +1,125 @@
+import asyncio
+import json
+import os
+import threading
+import time
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
+
+import paho.mqtt.client as mqtt
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from physics import UnitPhysics, FailureScenario, create_default_units
+
+app = FastAPI(title="Cold Chain Simulator", version="1.0.0")
+
+# Global state
+units: Dict[str, UnitPhysics] = {u.unit_code: u for u in create_default_units()}
+publish_interval = int(os.getenv("PUBLISH_INTERVAL_SECONDS", "30"))  # 30s between readings
+
+# MQTT client
+mqtt_host = os.getenv("MQTT_HOST", "localhost")
+mqtt_port = int(os.getenv("MQTT_PORT", "1883"))
+mqtt_user = os.getenv("MQTT_SIM_USER", "simulator")
+mqtt_pass = os.getenv("MQTT_SIM_PASS", "simulator")
+
+client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="simulator-01")
+client.username_pw_set(mqtt_user, mqtt_pass)
+
+def on_connect(c, userdata, flags, reason_code, properties):
+    if reason_code == 0:
+        print(f"[MQTT] Connected to {mqtt_host}:{mqtt_port}")
+    else:
+        print(f"[MQTT] Connection failed: {reason_code}")
+
+client.on_connect = on_connect
+
+def connect_mqtt():
+    while True:
+        try:
+            client.connect(mqtt_host, mqtt_port, keepalive=60)
+            client.loop_start()
+            return
+        except Exception as e:
+            print(f"[MQTT] Connection error: {e}, retrying in 5s")
+            time.sleep(5)
+
+def publish_loop():
+    """Background thread: step each unit and publish telemetry."""
+    sensor_counter = {code: 100 + i for i, code in enumerate(units)}  # fake sensor IDs
+    connect_mqtt()
+
+    while True:
+        for unit_code, unit in units.items():
+            reading = unit.step(dt_minutes=publish_interval / 60.0)
+            payload = {
+                "sensor_id": f"SEN-{sensor_counter[unit_code]:03d}",
+                "temperature": reading["temperature"],
+                "humidity": reading["humidity"],
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "unit_code": unit_code,
+                "site": unit.site
+            }
+            topic = f"coldchain/{unit.site}/{unit_code}/telemetry"
+            result = client.publish(topic, json.dumps(payload), qos=1)
+            print(f"[SIM] {topic} → {reading['temperature']}°C (actual: {reading['actual_temp']}°C)")
+
+        time.sleep(publish_interval)
+
+# Start publish loop in background thread
+_thread = threading.Thread(target=publish_loop, daemon=True)
+_thread.start()
+
+
+# ── REST API ──────────────────────────────────────────────────────────────────
+
+class ScenarioRequest(BaseModel):
+    unit_code: str
+    scenario: FailureScenario
+    duration_steps: int = 30
+
+class UnitStatus(BaseModel):
+    unit_code: str
+    site: str
+    current_temp: float
+    target_temp: float
+    failure: str
+    door_open: bool
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "units": len(units)}
+
+@app.get("/units", response_model=List[UnitStatus])
+def list_units():
+    return [
+        UnitStatus(
+            unit_code=u.unit_code,
+            site=u.site,
+            current_temp=round(u.current_temp, 2),
+            target_temp=u.target_temp,
+            failure=u.failure.value,
+            door_open=u.door_open
+        )
+        for u in units.values()
+    ]
+
+@app.post("/scenarios")
+def trigger_scenario(req: ScenarioRequest):
+    unit = units.get(req.unit_code)
+    if not unit:
+        raise HTTPException(404, f"Unit {req.unit_code} not found")
+    unit.trigger_failure(req.scenario, req.duration_steps)
+    return {"message": f"Scenario {req.scenario} triggered on {req.unit_code} for {req.duration_steps} steps"}
+
+@app.delete("/scenarios/{unit_code}")
+def clear_scenario(unit_code: str):
+    unit = units.get(unit_code)
+    if not unit:
+        raise HTTPException(404, f"Unit {unit_code} not found")
+    unit.failure = FailureScenario.NONE
+    unit.failure_remaining_steps = 0
+    unit.door_open = False
+    unit.stuck_value = None
+    return {"message": f"Scenario cleared on {unit_code}"}
