@@ -1,9 +1,10 @@
 import React, {
-  createContext, useContext, useEffect, useState, useCallback, ReactNode,
+  createContext, useContext, useEffect, useState, useCallback, useMemo, ReactNode,
 } from 'react';
 import * as AuthSession from 'expo-auth-session';
 import * as Linking from 'expo-linking';
 import { Alert, Platform } from 'react-native';
+import Constants from 'expo-constants';
 import {
   buildAuthRequest, clearTokens, decodeJwt, getDiscovery,
   loadAccessToken, loadRefreshToken, refreshAccessToken, saveTokens,
@@ -24,13 +25,36 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+/**
+ * In Expo Go the custom scheme (coldchain://) is registered dynamically at
+ * runtime, so Chrome Custom Tab on Android cannot find it in the static
+ * AndroidManifest and silently fails to route the redirect back to the app.
+ *
+ * exp:// IS in Expo Go's static AndroidManifest, so Chrome can always route
+ * it.  In a real standalone/dev-build, Linking.createURL() returns the custom
+ * scheme (coldchain://auth) which the app's own manifest handles correctly.
+ */
+function buildRedirectUri(): string {
+  if (Platform.OS === 'web') {
+    // Web is not a supported platform — return a dummy URI; we'll block login.
+    return 'http://localhost/auth';
+  }
+  // Constants.appOwnership === 'expo'  →  running inside Expo Go
+  if ((Constants as any).appOwnership === 'expo') {
+    const hostUri: string = (Constants.expoConfig as any)?.hostUri ?? '';
+    return `exp://${hostUri}/--/auth`;
+  }
+  return Linking.createURL('auth');
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser]               = useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading]     = useState(true);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const redirectUri = Linking.createURL('auth');
+  // Stable reference — doesn't change after the provider mounts.
+  const redirectUri = useMemo(buildRedirectUri, []);
 
   // ── Restore session on startup ────────────────────────────
 
@@ -81,6 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ── Login (Authorization Code + PKCE) ────────────────────
 
   const login = useCallback(async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Not supported', 'Please use the mobile app.');
+      return;
+    }
+
     setIsLoggingIn(true);
     try {
       console.log('[Auth] Login started — redirectUri:', redirectUri);
@@ -90,14 +119,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const request = buildAuthRequest(redirectUri);
 
-      // createTask:false keeps Chrome Custom Tab in the same Android task
-      // as Expo Go so the deep-link redirect is reliably delivered back.
       const result = await request.promptAsync(discovery, {
+        // Keep Chrome Custom Tab in the same Android task as Expo Go so the
+        // exp:// deep-link is delivered via onNewIntent() rather than a
+        // cross-task intent that Android may silently drop.
         createTask: false,
       } as any);
 
       console.log('[Auth] promptAsync result:', result.type,
-        result.type === 'error' ? result.params : '');
+        result.type === 'error' ? JSON.stringify(result.params) : '');
 
       if (result.type === 'error') {
         const msg = result.params?.error_description
@@ -108,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (result.type !== 'success') {
-        // User dismissed or cancelled — no alert needed.
+        // Dismissed / cancelled — no alert needed.
         return;
       }
 
@@ -132,9 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       applyToken(tokenResult.accessToken);
     } catch (err: any) {
       console.error('[Auth] Login error:', err);
-      if (Platform.OS !== 'web') {
-        Alert.alert('Login Failed', err?.message ?? String(err));
-      }
+      Alert.alert('Login Failed', err?.message ?? String(err));
     } finally {
       setIsLoggingIn(false);
     }
