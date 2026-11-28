@@ -18,7 +18,8 @@ api.interceptors.request.use(async config => {
 api.interceptors.response.use(
   r => r,
   async error => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config._retry) {
+      error.config._retry = true;
       try {
         const rt        = await loadRefreshToken();
         const discovery = await getDiscovery();
@@ -27,7 +28,7 @@ api.interceptors.response.use(
           error.config.headers.Authorization = `Bearer ${tokens.accessToken}`;
           return api.request(error.config);
         }
-      } catch { /* fall through to rejection */ }
+      } catch { /* refresh failed — fall through to rejection */ }
     }
     return Promise.reject(error);
   }

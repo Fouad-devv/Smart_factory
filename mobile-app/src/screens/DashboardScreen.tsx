@@ -11,9 +11,9 @@ import UnitCard from '../components/UnitCard';
 import type { ColdUnit } from '../types';
 
 export default function DashboardScreen() {
-  const { user, accessToken } = useAuth();
-  const navigation             = useNavigation<any>();
-  const queryClient            = useQueryClient();
+  const { accessToken }  = useAuth();
+  const navigation       = useNavigation<any>();
+  const queryClient      = useQueryClient();
 
   const { data: units, isLoading, refetch } = useQuery<ColdUnit[]>({
     queryKey: ['units'],
@@ -21,27 +21,31 @@ export default function DashboardScreen() {
     refetchInterval: 30_000,
   });
 
-  // Connect WebSocket and invalidate unit cache on new readings
+  // Connect once when authenticated
   useEffect(() => {
     if (!accessToken) return;
     wsClient.connect(accessToken);
-    units?.forEach(unit => {
+    return () => wsClient.disconnect();
+  }, [accessToken]);
+
+  // Subscribe to live unit updates — wsClient deduplicates by destination
+  useEffect(() => {
+    if (!units) return;
+    units.forEach(unit => {
       wsClient.onUnitUpdate(unit.id, updated => {
         queryClient.setQueryData<ColdUnit[]>(['units'], prev =>
           prev?.map(u => (u.id === updated.id ? updated : u))
         );
       });
     });
-    return () => wsClient.disconnect();
-  }, [accessToken, units]);
+  }, [units, queryClient]);
 
-  const openUnits  = units?.filter(u => u.status === 'EXCURSION').length ?? 0;
-  const atRisk     = units?.filter(u => u.status === 'AT_RISK').length ?? 0;
-  const offline    = units?.filter(u => u.status === 'OFFLINE').length ?? 0;
+  const openUnits = units?.filter(u => u.status === 'EXCURSION').length ?? 0;
+  const atRisk    = units?.filter(u => u.status === 'AT_RISK').length ?? 0;
+  const offline   = units?.filter(u => u.status === 'OFFLINE').length ?? 0;
 
   return (
     <View style={styles.container}>
-      {/* KPI strip */}
       <View style={styles.kpiRow}>
         <Kpi label="Excursions" value={openUnits} color="#E02424" />
         <Kpi label="At Risk"    value={atRisk}    color="#D97706" />

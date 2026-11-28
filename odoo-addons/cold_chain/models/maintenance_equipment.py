@@ -5,8 +5,13 @@ class MaintenanceEquipment(models.Model):
     _inherit = 'maintenance.equipment'
 
     equipment_type = fields.Selection(
-        selection_add=[('cold_unit', 'Cold Unit (Refrigeration)')],
-        ondelete={'cold_unit': 'set default'},
+        selection=[
+            ('cold_unit', 'Cold Unit (Refrigeration)'),
+            ('vehicle', 'Refrigerated Vehicle'),
+            ('other', 'Other'),
+        ],
+        string='Equipment Type',
+        default='cold_unit',
     )
     cold_unit_code = fields.Char(
         string='Cold Unit Code',

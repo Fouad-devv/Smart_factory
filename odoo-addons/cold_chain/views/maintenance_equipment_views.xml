@@ -12,13 +12,13 @@
                         <group string="Unit Configuration">
                             <field name="equipment_type"/>
                             <field name="cold_unit_code"
-                                   attrs="{'invisible': [('equipment_type', '!=', 'cold_unit')],
-                                           'required':  [('equipment_type', '=', 'cold_unit')]}"/>
+                                   invisible="equipment_type != 'cold_unit'"
+                                   required="equipment_type == 'cold_unit'"/>
                             <field name="location_id"
-                                   attrs="{'invisible': [('equipment_type', '!=', 'cold_unit')]}"/>
+                                   invisible="equipment_type != 'cold_unit'"/>
                         </group>
                         <group string="Vehicle Link"
-                               attrs="{'invisible': [('equipment_type', '!=', 'cold_unit')]}">
+                               invisible="equipment_type != 'cold_unit'">
                             <field name="vehicle_id"/>
                         </group>
                     </group>
@@ -31,7 +31,7 @@
     <record id="view_maintenance_equipment_tree_cold_chain" model="ir.ui.view">
         <field name="name">maintenance.equipment.tree.cold.chain</field>
         <field name="model">maintenance.equipment</field>
-        <field name="inherit_id" ref="maintenance.hr_equipment_view_list"/>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_tree"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='name']" position="after">
                 <field name="cold_unit_code" optional="show"/>
@@ -44,7 +44,7 @@
     <record id="action_cold_unit_equipment" model="ir.actions.act_window">
         <field name="name">Cold Unit Equipment</field>
         <field name="res_model">maintenance.equipment</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">tree,form</field>
         <field name="domain">[('equipment_type', '=', 'cold_unit')]</field>
         <field name="context">{'default_equipment_type': 'cold_unit'}</field>
         <field name="help" type="html">
@@ -58,11 +58,4 @@
         </field>
     </record>
 
-    <!-- ── Menu entry under Cold Chain ── -->
-    <menuitem
-        id="menu_cold_unit_equipment"
-        name="Cold Unit Equipment"
-        parent="cold_chain.menu_cold_chain_root"
-        action="action_cold_unit_equipment"
-        sequence="30"/>
 </odoo>

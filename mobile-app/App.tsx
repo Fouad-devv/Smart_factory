@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { registerRootComponent } from 'expo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
@@ -18,7 +19,9 @@ function NotificationBootstrap() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    registerPushToken();
+    registerPushToken().catch(err =>
+      console.warn('[App] Push token registration failed:', err)
+    );
   }, [isAuthenticated]);
 
   useEffect(() => {
@@ -33,7 +36,7 @@ function NotificationBootstrap() {
   return null;
 }
 
-export default function App() {
+function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -43,3 +46,5 @@ export default function App() {
     </QueryClientProvider>
   );
 }
+
+registerRootComponent(App);

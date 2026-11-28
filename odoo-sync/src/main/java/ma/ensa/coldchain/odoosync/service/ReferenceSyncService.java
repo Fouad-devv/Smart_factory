@@ -3,6 +3,8 @@ package ma.ensa.coldchain.odoosync.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -54,9 +56,7 @@ public class ReferenceSyncService {
     private boolean pushThresholds() {
         try {
             List<Map<String, Object>> thresholds = odooSyncService.fetchThresholdProfiles();
-            String url = coreUrl("/internal/cache/thresholds");
-            ResponseEntity<Void> response = restTemplate.postForEntity(url,
-                Map.of("thresholds", thresholds), Void.class);
+            ResponseEntity<Void> response = put(coreUrl("/internal/cache/thresholds"), thresholds);
             log.info("[RefSync] Pushed {} threshold profiles (status={})", thresholds.size(), response.getStatusCode());
             return response.getStatusCode().is2xxSuccessful();
         } catch (RestClientException e) {
@@ -71,9 +71,7 @@ public class ReferenceSyncService {
     private boolean pushLots() {
         try {
             List<Map<String, Object>> lots = odooSyncService.fetchLotsAtColdLocations();
-            String url = coreUrl("/internal/cache/lots");
-            ResponseEntity<Void> response = restTemplate.postForEntity(url,
-                Map.of("lots", lots), Void.class);
+            ResponseEntity<Void> response = put(coreUrl("/internal/cache/lots"), lots);
             log.info("[RefSync] Pushed {} lots (status={})", lots.size(), response.getStatusCode());
             return response.getStatusCode().is2xxSuccessful();
         } catch (RestClientException e) {
@@ -88,9 +86,7 @@ public class ReferenceSyncService {
     private boolean pushLocations() {
         try {
             List<Map<String, Object>> locations = odooSyncService.fetchColdLocations();
-            String url = coreUrl("/internal/cache/locations");
-            ResponseEntity<Void> response = restTemplate.postForEntity(url,
-                Map.of("locations", locations), Void.class);
+            ResponseEntity<Void> response = put(coreUrl("/internal/cache/locations"), locations);
             log.info("[RefSync] Pushed {} cold locations (status={})", locations.size(), response.getStatusCode());
             return response.getStatusCode().is2xxSuccessful();
         } catch (RestClientException e) {
@@ -100,6 +96,10 @@ public class ReferenceSyncService {
             log.error("[RefSync] Error fetching locations from Odoo: {}", e.getMessage());
             return false;
         }
+    }
+
+    private ResponseEntity<Void> put(String url, Object body) {
+        return restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>(body), Void.class);
     }
 
     private String coreUrl(String path) {

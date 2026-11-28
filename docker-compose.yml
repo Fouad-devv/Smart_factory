@@ -60,11 +60,11 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8180/health/ready || exit 1"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8180 && echo ok || exit 1"]
       interval: 20s
       timeout: 10s
       retries: 10
-      start_period: 60s
+      start_period: 90s
 
   # Redis 7 — Rate limiting store for API Gateway
   redis:
@@ -146,6 +146,10 @@ services:
     build:
       context: ./gateway
       dockerfile: Dockerfile
+      extra_hosts:
+        - "dl-cdn.alpinelinux.org:151.101.66.132"
+        - "repo1.maven.org:104.18.18.12"
+        - "repo.maven.apache.org:104.18.19.12"
     container_name: coldchain-gateway
     restart: unless-stopped
     environment:
@@ -167,7 +171,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -177,6 +181,10 @@ services:
     build:
       context: ./core-service
       dockerfile: Dockerfile
+      extra_hosts:
+        - "dl-cdn.alpinelinux.org:151.101.66.132"
+        - "repo1.maven.org:104.18.18.12"
+        - "repo.maven.apache.org:104.18.19.12"
     container_name: coldchain-core
     restart: unless-stopped
     environment:
@@ -201,7 +209,7 @@ services:
       mosquitto:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8081/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "nc -z localhost 8081 || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -212,6 +220,10 @@ services:
     build:
       context: ./odoo-sync
       dockerfile: Dockerfile
+      extra_hosts:
+        - "dl-cdn.alpinelinux.org:151.101.66.132"
+        - "repo1.maven.org:104.18.18.12"
+        - "repo.maven.apache.org:104.18.19.12"
     container_name: coldchain-odoo-sync
     restart: unless-stopped
     environment:
@@ -225,6 +237,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       CORE_HOST: ${CORE_HOST:-core}
       CORE_PORT: ${CORE_PORT:-8081}
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: "true"
     networks:
       - coldchain-net
     depends_on:
@@ -238,7 +251,11 @@ services:
     build:
       context: ./ai-service
       dockerfile: Dockerfile
-      network: host
+      extra_hosts:
+        - "deb.debian.org:10.155.167.55"
+        - "security.debian.org:10.155.167.55"
+        - "pypi.org:151.101.0.223"
+        - "files.pythonhosted.org:151.101.0.223"
     container_name: coldchain-ai
     restart: unless-stopped
     volumes:
@@ -246,7 +263,7 @@ services:
     networks:
       - coldchain-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8000/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8000/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -257,7 +274,9 @@ services:
     build:
       context: ./simulator
       dockerfile: Dockerfile
-      network: host
+      extra_hosts:
+        - "pypi.org:151.101.0.223"
+        - "files.pythonhosted.org:151.101.0.223"
     container_name: coldchain-simulator
     restart: unless-stopped
     environment:

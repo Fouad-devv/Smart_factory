@@ -60,7 +60,6 @@ class OutboxProcessorServiceTest {
         verify(repo, atLeast(2)).save(saved.capture());
         PendingOdooAction last = saved.getAllValues().getLast();
         assertThat(last.getStatus()).isEqualTo(Status.DONE);
-        assertThat(last.getProcessedAt()).isNotNull();
         verify(odooSyncService).recordExcursion(any());
     }
 

@@ -46,7 +46,7 @@ public class OdooSyncService {
         JsonNode rows = rpc.searchRead(
             "stock.lot",
             List.of(List.of("location_id.is_cold_unit", "=", true)),
-            List.of("id", "name", "product_id", "location_id", "expiration_date", "quality_status")
+            List.of("id", "name", "product_id", "location_id", "quality_status")
         );
         return jsonArrayToList(rows);
     }
@@ -178,7 +178,7 @@ public class OdooSyncService {
         JsonNode rows = rpc.searchRead(
             "stock.lot",
             List.of(List.of("name", "=", lotName)),
-            List.of("id", "name", "product_id", "expiration_date",
+            List.of("id", "name", "product_id",
                     "quality_status", "location_id", "excursion_count")
         );
         if (rows == null || rows.isEmpty()) return null;

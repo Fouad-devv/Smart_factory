@@ -84,7 +84,11 @@ export async function refreshAccessToken(
 // ── JWT decode (no signature check — Keycloak already validated it) ──
 
 export function decodeJwt(token: string): Record<string, unknown> {
-  const payload = token.split('.')[1];
-  const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-  return JSON.parse(decoded);
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('Invalid JWT format');
+  // Convert URL-safe base64 to standard base64 and restore padding
+  let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+  const rem = b64.length % 4;
+  if (rem) b64 += '='.repeat(4 - rem);
+  return JSON.parse(atob(b64));
 }

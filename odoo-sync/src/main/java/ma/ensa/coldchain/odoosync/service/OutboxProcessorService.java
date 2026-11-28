@@ -83,7 +83,6 @@ public class OutboxProcessorService {
             }
 
             action.setStatus(Status.DONE);
-            action.setProcessedAt(Instant.now());
             log.info("Outbox action {} ({}) processed successfully", action.getId(), action.getType());
 
         } catch (Exception e) {

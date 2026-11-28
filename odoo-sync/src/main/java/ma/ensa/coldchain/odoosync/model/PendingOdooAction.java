@@ -13,26 +13,27 @@ public class PendingOdooAction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 64)
+    @Column(name = "action_type", nullable = false, length = 50)
     private String type;
 
     @Column(nullable = false, columnDefinition = "jsonb")
     private String payload;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
+    @Column(nullable = false, length = 20)
     private Status status = Status.PENDING;
 
     @Column(nullable = false)
     private int attempts = 0;
 
-    @Column(nullable = false)
+    @Column(name = "next_retry", nullable = false)
     private Instant nextRetryAt = Instant.now();
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
-    private Instant processedAt;
+    @Column(name = "last_error")
+    private String lastError;
 
     // Getters & setters
     public Long getId() { return id; }
@@ -47,6 +48,6 @@ public class PendingOdooAction {
     public Instant getNextRetryAt() { return nextRetryAt; }
     public void setNextRetryAt(Instant nextRetryAt) { this.nextRetryAt = nextRetryAt; }
     public Instant getCreatedAt() { return createdAt; }
-    public Instant getProcessedAt() { return processedAt; }
-    public void setProcessedAt(Instant processedAt) { this.processedAt = processedAt; }
+    public String getLastError() { return lastError; }
+    public void setLastError(String lastError) { this.lastError = lastError; }
 }

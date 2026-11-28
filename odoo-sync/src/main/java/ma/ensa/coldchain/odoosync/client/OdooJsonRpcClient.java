@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Low-level Odoo JSON-RPC 2.0 client.
- * Handles authentication session and all model CRUD operations.
+ * Stateless Odoo JSON-RPC client using /jsonrpc (service=common/object).
+ * Each model call passes uid + password directly — no session cookie required.
  */
 @Component
 public class OdooJsonRpcClient {
@@ -48,12 +48,21 @@ public class OdooJsonRpcClient {
     public synchronized int authenticate() {
         if (uid != null) return uid;
 
-        ObjectNode params = mapper.createObjectNode()
-            .put("db",       database)
-            .put("login",    username)
-            .put("password", password);
+        // Stateless authenticate: service=common, method=authenticate
+        // args = [db, login, password, {}]
+        ArrayNode args = mapper.createArrayNode();
+        args.add(database);
+        args.add(username);
+        args.add(password);
+        args.add(mapper.createObjectNode());
 
-        JsonNode result = call("/web/dataset/call_kw", "common", "authenticate", params);
+        JsonNode result = rpc("common", "authenticate", args);
+
+        if (result == null || result.isNull() || !result.isInt()) {
+            throw new OdooCallException(
+                "Odoo authentication failed for user '" + username +
+                "' on db '" + database + "' — check credentials", null);
+        }
         uid = result.asInt();
         log.info("Authenticated to Odoo as uid={}", uid);
         return uid;
@@ -63,47 +72,31 @@ public class OdooJsonRpcClient {
         uid = null;
     }
 
-    // ── Generic JSON-RPC call ─────────────────────────────────
+    // ── Generic model call ────────────────────────────────────
 
     public JsonNode callModel(String model, String method, List<Object> args, Map<String, Object> kwargs) {
         int currentUid = authenticate();
 
-        ObjectNode params = mapper.createObjectNode();
-        params.put("model", model);
-        params.put("method", method);
-        params.set("args", mapper.valueToTree(args));
-        params.set("kwargs", mapper.valueToTree(kwargs));
-
-        ObjectNode body = mapper.createObjectNode();
-        body.put("jsonrpc", "2.0");
-        body.put("method",  "call");
-        body.put("id",      1);
-        body.set("params",  params);
+        // Stateless execute_kw: service=object, method=execute_kw
+        // args = [db, uid, password, model, method, methodArgs, kwargs]
+        ArrayNode rpcArgs = mapper.createArrayNode();
+        rpcArgs.add(database);
+        rpcArgs.add(currentUid);
+        rpcArgs.add(password);
+        rpcArgs.add(model);
+        rpcArgs.add(method);
+        rpcArgs.add(mapper.valueToTree(args));
+        rpcArgs.add(mapper.valueToTree(kwargs));
 
         try {
-            String response = restClient.post()
-                .uri("/web/dataset/call_kw")
-                .body(body.toString())
-                .retrieve()
-                .body(String.class);
-
-            JsonNode root = mapper.readTree(response);
-            if (root.has("error")) {
-                // Session may have expired — retry once after re-auth
-                log.warn("Odoo error — invalidating session and retrying: {}", root.get("error"));
-                invalidateSession();
-                authenticate();
-                response = restClient.post()
-                    .uri("/web/dataset/call_kw")
-                    .body(body.toString())
-                    .retrieve()
-                    .body(String.class);
-                root = mapper.readTree(response);
-            }
-            return root.get("result");
-        } catch (Exception e) {
+            return rpc("object", "execute_kw", rpcArgs);
+        } catch (OdooCallException e) {
+            // Invalidate uid and retry once (handles server restart)
+            log.warn("Odoo call failed — invalidating uid and retrying: {}", e.getMessage());
             invalidateSession();
-            throw new OdooCallException("JSON-RPC call failed: " + model + "." + method, e);
+            currentUid = authenticate();
+            rpcArgs.set(1, mapper.valueToTree(currentUid));
+            return rpc("object", "execute_kw", rpcArgs);
         }
     }
 
@@ -125,34 +118,38 @@ public class OdooJsonRpcClient {
         return result.asBoolean();
     }
 
-    public JsonNode actionStockPicking(Map<String, Object> values) {
-        return callModel("stock.picking", "do_transfer", List.of(values), Map.of());
-    }
+    // ── Internal JSON-RPC helper ──────────────────────────────
 
-    // ── Internal helper ───────────────────────────────────────
-
-    private JsonNode call(String path, String service, String method, ObjectNode params) {
+    private JsonNode rpc(String service, String method, ArrayNode args) {
         try {
-            ObjectNode body = mapper.createObjectNode();
-            body.put("jsonrpc", "2.0");
-            body.put("method", "call");
-            body.put("id", 1);
-
             ObjectNode rpcParams = mapper.createObjectNode();
             rpcParams.put("service", service);
             rpcParams.put("method",  method);
-            rpcParams.set("args",    params);
-            body.set("params", rpcParams);
+            rpcParams.set("args",    args);
+
+            ObjectNode body = mapper.createObjectNode();
+            body.put("jsonrpc", "2.0");
+            body.put("method",  "call");
+            body.put("id",      1);
+            body.set("params",  rpcParams);
 
             String response = restClient.post()
-                .uri(path)
+                .uri("/jsonrpc")
                 .body(body.toString())
                 .retrieve()
                 .body(String.class);
 
-            return mapper.readTree(response).get("result");
+            JsonNode root = mapper.readTree(response);
+            if (root.has("error")) {
+                throw new OdooCallException(
+                    "Odoo RPC error [" + service + "." + method + "]: " +
+                    root.get("error").toString(), null);
+            }
+            return root.get("result");
+        } catch (OdooCallException e) {
+            throw e;
         } catch (Exception e) {
-            throw new OdooCallException("Auth call failed", e);
+            throw new OdooCallException("JSON-RPC call failed [" + service + "." + method + "]", e);
         }
     }
 }

@@ -3,11 +3,11 @@ import {
   View, Text, ScrollView, StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { VictoryLine, VictoryChart, VictoryAxis, VictoryThreshold } from 'victory-native';
+import { VictoryLine, VictoryChart, VictoryAxis } from 'victory-native';
 import { useRoute } from '@react-navigation/native';
 import dayjs from 'dayjs';
 import { unitsApi } from '../services/api';
-import type { Reading } from '../types';
+import type { Prediction, Reading } from '../types';
 
 export default function UnitDetailScreen() {
   const route   = useRoute<any>();
@@ -43,7 +43,7 @@ export default function UnitDetailScreen() {
   }));
 
   // Find the 30-min prediction
-  const pred30 = predictions.find((p: any) => p.horizonMin === 30);
+  const pred30 = predictions.find((p: Prediction) => p.horizonMin === 30);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>

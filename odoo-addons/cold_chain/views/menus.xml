@@ -13,11 +13,11 @@
               action="action_cold_excursion"
               sequence="10"/>
 
-    <!-- Lots in quarantine / in-review — shortcut filtered view -->
+    <!-- Lots linked to cold chain excursions -->
     <record id="action_cold_chain_lots" model="ir.actions.act_window">
         <field name="name">Cold Chain Lots</field>
         <field name="res_model">stock.lot</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">tree,form</field>
         <field name="domain">[('excursion_ids', '!=', False)]</field>
         <field name="context">{'search_default_in_review': 1}</field>
         <field name="help" type="html">
@@ -31,14 +31,18 @@
               action="action_cold_chain_lots"
               sequence="20"/>
 
-    <!-- Cold unit equipment (defined in maintenance_equipment_views.xml) -->
-    <!-- menu_cold_unit_equipment is declared there at sequence 30 -->
+    <!-- Cold unit equipment (action defined in maintenance_equipment_views.xml) -->
+    <menuitem id="menu_cold_unit_equipment"
+              name="Cold Unit Equipment"
+              parent="menu_cold_chain_root"
+              action="cold_chain.action_cold_unit_equipment"
+              sequence="30"/>
 
     <!-- Threshold Profiles — products with cold chain configuration -->
     <record id="action_cold_threshold_products" model="ir.actions.act_window">
         <field name="name">Threshold Profiles</field>
         <field name="res_model">product.template</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">tree,form</field>
         <field name="domain">[('temp_min', '!=', False)]</field>
         <field name="context">{'default_requires_cold_chain': True}</field>
         <field name="help" type="html">
