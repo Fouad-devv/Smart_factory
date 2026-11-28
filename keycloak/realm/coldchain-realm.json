@@ -36,7 +36,7 @@
       "serviceAccountsEnabled": false,
       "protocol": "openid-connect",
       "redirectUris": [
-        "exp://localhost:8081/*",
+        "exp://*/*",
         "coldchain://*",
         "https://auth.expo.io/@*/coldchain-mobile"
       ],
