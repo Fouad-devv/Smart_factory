@@ -2,6 +2,7 @@ import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 const {
   keycloakUrl,
@@ -38,27 +39,44 @@ export function buildAuthRequest(redirectUri: string) {
 
 // ── Token storage ─────────────────────────────────────────────
 
+// Web doesn't support SecureStore — use a simple in-memory fallback.
+const webStore: Record<string, string> = {};
+const store = {
+  async set(key: string, value: string) {
+    if (Platform.OS === 'web') { webStore[key] = value; return; }
+    await SecureStore.setItemAsync(key, value);
+  },
+  async get(key: string): Promise<string | null> {
+    if (Platform.OS === 'web') return webStore[key] ?? null;
+    return SecureStore.getItemAsync(key);
+  },
+  async del(key: string) {
+    if (Platform.OS === 'web') { delete webStore[key]; return; }
+    await SecureStore.deleteItemAsync(key);
+  },
+};
+
 export async function saveTokens(access: string, refresh: string, id: string) {
   await Promise.all([
-    SecureStore.setItemAsync(STORE_KEY_ACCESS, access),
-    SecureStore.setItemAsync(STORE_KEY_REFRESH, refresh),
-    SecureStore.setItemAsync(STORE_KEY_ID, id),
+    store.set(STORE_KEY_ACCESS, access),
+    store.set(STORE_KEY_REFRESH, refresh),
+    store.set(STORE_KEY_ID, id),
   ]);
 }
 
 export async function loadAccessToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(STORE_KEY_ACCESS);
+  return store.get(STORE_KEY_ACCESS);
 }
 
 export async function loadRefreshToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(STORE_KEY_REFRESH);
+  return store.get(STORE_KEY_REFRESH);
 }
 
 export async function clearTokens() {
   await Promise.all([
-    SecureStore.deleteItemAsync(STORE_KEY_ACCESS),
-    SecureStore.deleteItemAsync(STORE_KEY_REFRESH),
-    SecureStore.deleteItemAsync(STORE_KEY_ID),
+    store.del(STORE_KEY_ACCESS),
+    store.del(STORE_KEY_REFRESH),
+    store.del(STORE_KEY_ID),
   ]);
 }
 

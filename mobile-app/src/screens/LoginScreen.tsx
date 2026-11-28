@@ -5,7 +5,7 @@ import {
 import { useAuth } from '../auth/AuthContext';
 
 export default function LoginScreen() {
-  const { login, isLoading } = useAuth();
+  const { login, isLoggingIn } = useAuth();
 
   return (
     <View style={styles.container}>
@@ -21,7 +21,7 @@ export default function LoginScreen() {
           Sign in with your organizational account to access real-time cold unit supervision.
         </Text>
 
-        {isLoading ? (
+        {isLoggingIn ? (
           <ActivityIndicator size="large" color="#1A56DB" style={{ marginTop: 32 }} />
         ) : (
           <TouchableOpacity style={styles.btn} onPress={login} activeOpacity={0.85}>

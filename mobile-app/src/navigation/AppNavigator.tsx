@@ -1,4 +1,5 @@
 import React from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -88,7 +89,16 @@ function AppStack() {
 
 export default function AppNavigator() {
   const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return null;
+
+  // Show spinner only during the initial session-restore check,
+  // NOT during the login flow (LoginScreen handles that itself).
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1A56DB' }}>
+        <ActivityIndicator size="large" color="#fff" />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer>
