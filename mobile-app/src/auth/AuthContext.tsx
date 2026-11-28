@@ -45,9 +45,9 @@ function buildRedirectUri(): string {
     '';
 
   if (hostUri) {
-    // /auth (no -- prefix) keeps the path to a single segment so it matches
-    // the exp://*/* wildcard in Keycloak (which only matches one segment).
-    return `exp://${hostUri}/auth`;
+    // /--/auth tells Expo Go this is a deep-link callback, not a new project
+    // URL. Keycloak accepts it via the exp://* prefix wildcard.
+    return `exp://${hostUri}/--/auth`;
   }
   return Linking.createURL('auth');
 }
