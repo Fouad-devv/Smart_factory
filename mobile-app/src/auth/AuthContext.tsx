@@ -30,18 +30,21 @@ const AuthContext = createContext<AuthState | undefined>(undefined);
  * runtime, so Chrome Custom Tab on Android cannot find it in the static
  * AndroidManifest and silently fails to route the redirect back to the app.
  *
- * exp:// IS in Expo Go's static AndroidManifest, so Chrome can always route
- * it.  In a real standalone/dev-build, Linking.createURL() returns the custom
- * scheme (coldchain://auth) which the app's own manifest handles correctly.
+ * exp:// IS in Expo Go's static AndroidManifest, so Chrome always routes it.
+ * We detect Expo Go by the presence of expoConfig.hostUri (the Metro bundler
+ * address), which is only set when Metro is serving the app (Expo Go / dev).
+ * In a standalone app hostUri is undefined so we fall back to Linking.
  */
 function buildRedirectUri(): string {
-  if (Platform.OS === 'web') {
-    // Web is not a supported platform — return a dummy URI; we'll block login.
-    return 'http://localhost/auth';
-  }
-  // Constants.appOwnership === 'expo'  →  running inside Expo Go
-  if ((Constants as any).appOwnership === 'expo') {
-    const hostUri: string = (Constants.expoConfig as any)?.hostUri ?? '';
+  if (Platform.OS === 'web') return 'http://localhost/auth';
+
+  // hostUri = "10.44.77.54:8083" in Expo Go, undefined in standalone.
+  const hostUri: string =
+    (Constants.expoConfig as any)?.hostUri ??
+    (Constants as any).manifest?.debuggerHost ??
+    '';
+
+  if (hostUri) {
     return `exp://${hostUri}/--/auth`;
   }
   return Linking.createURL('auth');
