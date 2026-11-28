@@ -44,7 +44,7 @@
       "attributes": {
         "pkce.code.challenge.method": "S256"
       },
-      "defaultClientScopes": ["openid", "profile", "email", "roles"],
+      "defaultClientScopes": ["openid", "profile", "email", "roles", "web-origins", "acr", "basic"],
       "optionalClientScopes": ["offline_access"]
     },
     {
@@ -70,7 +70,7 @@
       ],
       "webOrigins": ["http://localhost:8069"],
       "secret": "${KEYCLOAK_ODOO_CLIENT_SECRET}",
-      "defaultClientScopes": ["openid", "profile", "email", "roles"]
+      "defaultClientScopes": ["openid", "profile", "email", "roles", "web-origins", "acr", "basic"]
     },
     {
       "clientId": "core-service",
@@ -95,6 +95,63 @@
   ],
 
   "clientScopes": [
+    {
+      "name": "openid",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true", "consent.screen.text": "${profileScopeConsentText}" },
+      "protocolMappers": [
+        { "name": "full name",    "protocol": "openid-connect", "protocolMapper": "oidc-full-name-mapper",           "config": { "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true" } },
+        { "name": "given name",   "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",  "config": { "claim.name": "given_name",        "user.attribute": "firstName", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "jsonType.label": "String" } },
+        { "name": "family name",  "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",  "config": { "claim.name": "family_name",       "user.attribute": "lastName",  "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "jsonType.label": "String" } },
+        { "name": "username",     "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",  "config": { "claim.name": "preferred_username", "user.attribute": "username",  "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "jsonType.label": "String" } },
+        { "name": "locale",       "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper", "config": { "claim.name": "locale",             "user.attribute": "locale",    "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "jsonType.label": "String" } },
+        { "name": "updated at",   "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper", "config": { "claim.name": "updated_at",         "user.attribute": "updatedAt", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "jsonType.label": "long"   } }
+      ]
+    },
+    {
+      "name": "email",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true", "consent.screen.text": "${emailScopeConsentText}" },
+      "protocolMappers": [
+        { "name": "email",          "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper", "config": { "claim.name": "email",          "user.attribute": "email",         "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "jsonType.label": "String"  } },
+        { "name": "email verified", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper", "config": { "claim.name": "email_verified", "user.attribute": "emailVerified", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "jsonType.label": "boolean" } }
+      ]
+    },
+    {
+      "name": "web-origins",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        { "name": "allowed web origins", "protocol": "openid-connect", "protocolMapper": "oidc-allowed-origins-mapper", "config": {} }
+      ]
+    },
+    {
+      "name": "acr",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        { "name": "acr loa level", "protocol": "openid-connect", "protocolMapper": "oidc-acr-mapper", "config": { "id.token.claim": "true", "access.token.claim": "true" } }
+      ]
+    },
+    {
+      "name": "basic",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        { "name": "sub",       "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper",                    "config": { "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+        { "name": "auth_time", "protocol": "openid-connect", "protocolMapper": "oidc-usersessionmodel-note-mapper",  "config": { "claim.name": "auth_time", "note.name": "AUTH_TIME", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "false", "jsonType.label": "long" } }
+      ]
+    },
+    {
+      "name": "offline_access",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true", "consent.screen.text": "${offlineAccessScopeConsentText}" }
+    },
     {
       "name": "roles",
       "protocol": "openid-connect",
@@ -184,6 +241,13 @@
       "realmRoles": ["MANAGER"],
       "credentials": [{ "type": "password", "value": "Manager1234!", "temporary": false }]
     }
+  ],
+
+  "defaultDefaultClientScopes": [
+    "openid", "profile", "email", "roles", "web-origins", "acr", "basic"
+  ],
+  "defaultOptionalClientScopes": [
+    "offline_access", "address", "phone", "microprofile-jwt"
   ],
 
   "browserFlow": "browser",
