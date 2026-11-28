@@ -45,7 +45,9 @@ function buildRedirectUri(): string {
     '';
 
   if (hostUri) {
-    return `exp://${hostUri}/--/auth`;
+    // /auth (no -- prefix) keeps the path to a single segment so it matches
+    // the exp://*/* wildcard in Keycloak (which only matches one segment).
+    return `exp://${hostUri}/auth`;
   }
   return Linking.createURL('auth');
 }
