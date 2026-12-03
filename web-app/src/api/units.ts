@@ -2,8 +2,8 @@ import { apiClient } from './client';
 import type { ColdUnit, Reading, Prediction } from '../types';
 
 export async function fetchUnits(): Promise<ColdUnit[]> {
-  const { data } = await apiClient.get<ColdUnit[]>('/api/v1/units');
-  return data;
+  const { data } = await apiClient.get('/api/v1/units');
+  return Array.isArray(data) ? data : (data?.content ?? []);
 }
 
 export async function fetchUnit(id: number | string): Promise<ColdUnit> {
