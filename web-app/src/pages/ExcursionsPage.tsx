@@ -104,13 +104,13 @@ function ExcursionRow({ ex }: ExcursionRowProps) {
         <p className="text-sm text-slate-300">{duration(ex.startedAt, ex.endedAt)}</p>
       </div>
       <div>
-        <p className={`text-sm font-semibold ${ex.maxTemp > 10 ? 'text-red-400' : ex.maxTemp > 5 ? 'text-amber-400' : 'text-green-400'}`}>
-          {ex.maxTemp.toFixed(1)} °C
+        <p className={`text-sm font-semibold ${(ex.maxTemp ?? 0) > 10 ? 'text-red-400' : (ex.maxTemp ?? 0) > 5 ? 'text-amber-400' : 'text-green-400'}`}>
+          {ex.maxTemp != null ? `${ex.maxTemp.toFixed(1)} °C` : '—'}
         </p>
       </div>
       <div>
         <p className="text-sm text-slate-300">
-          {ex.mkt !== null ? `${ex.mkt.toFixed(2)} °C` : '—'}
+          {ex.mkt != null ? `${ex.mkt.toFixed(2)} °C` : '—'}
         </p>
       </div>
       <div>
@@ -120,13 +120,13 @@ function ExcursionRow({ ex }: ExcursionRowProps) {
         </span>
       </div>
       <div>
-        {ex.lotIds.length > 0 ? (
+        {(ex.lotIds ?? []).length > 0 ? (
           <div className="flex flex-wrap gap-1">
-            {ex.lotIds.slice(0, 3).map(lid => (
+            {(ex.lotIds ?? []).slice(0, 3).map(lid => (
               <span key={lid} className="text-xs bg-slate-800 text-slate-400 rounded px-1.5 py-0.5">{lid.slice(0, 6)}</span>
             ))}
-            {ex.lotIds.length > 3 && (
-              <span className="text-xs text-slate-500">+{ex.lotIds.length - 3}</span>
+            {(ex.lotIds ?? []).length > 3 && (
+              <span className="text-xs text-slate-500">+{(ex.lotIds ?? []).length - 3}</span>
             )}
           </div>
         ) : (
@@ -166,28 +166,28 @@ function ExcursionCard({ ex }: ExcursionRowProps) {
         </div>
         <div className="flex items-center gap-1.5 text-xs">
           <Thermometer className="w-3 h-3 text-red-400" />
-          <span className={`font-semibold ${ex.maxTemp > 10 ? 'text-red-400' : ex.maxTemp > 5 ? 'text-amber-400' : 'text-green-400'}`}>
-            Max {ex.maxTemp.toFixed(1)}°C
+          <span className={`font-semibold ${(ex.maxTemp ?? 0) > 10 ? 'text-red-400' : (ex.maxTemp ?? 0) > 5 ? 'text-amber-400' : 'text-green-400'}`}>
+            Max {ex.maxTemp != null ? `${ex.maxTemp.toFixed(1)}°C` : '—'}
           </span>
         </div>
-        {ex.mkt !== null && (
+        {ex.mkt != null && (
           <div className="flex items-center gap-1.5 text-xs text-slate-400">
             <span>MKT: {ex.mkt.toFixed(2)}°C</span>
           </div>
         )}
       </div>
 
-      {ex.lotIds.length > 0 && (
+      {(ex.lotIds ?? []).length > 0 && (
         <div className="mt-3 pt-3 border-t border-white/5">
           <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-1.5">
             <Package className="w-3 h-3" />
-            {ex.lotIds.length} affected {ex.lotIds.length === 1 ? 'lot' : 'lots'}
+            {(ex.lotIds ?? []).length} affected {(ex.lotIds ?? []).length === 1 ? 'lot' : 'lots'}
           </div>
           <div className="flex flex-wrap gap-1">
-            {ex.lotIds.slice(0, 4).map(lid => (
+            {(ex.lotIds ?? []).slice(0, 4).map(lid => (
               <span key={lid} className="text-xs bg-slate-800 text-slate-400 rounded px-1.5 py-0.5">{lid.slice(0, 8)}</span>
             ))}
-            {ex.lotIds.length > 4 && <span className="text-xs text-slate-500">+{ex.lotIds.length - 4} more</span>}
+            {(ex.lotIds ?? []).length > 4 && <span className="text-xs text-slate-500">+{(ex.lotIds ?? []).length - 4} more</span>}
           </div>
         </div>
       )}
