@@ -1,6 +1,11 @@
 spring:
   application:
     name: core-service
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:coldchain_db}
     username: ${DB_USER:coldchain}
