@@ -124,12 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const request = buildAuthRequest(redirectUri);
 
-      const result = await request.promptAsync(discovery, {
-        // Keep Chrome Custom Tab in the same Android task as Expo Go so the
-        // exp:// deep-link is delivered via onNewIntent() rather than a
-        // cross-task intent that Android may silently drop.
-        createTask: false,
-      } as any);
+      const result = await request.promptAsync(discovery);
 
       console.log('[Auth] promptAsync result:', result.type,
         result.type === 'error' ? JSON.stringify(result.params) : '');
@@ -147,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      console.log('[Auth] Exchanging auth code for tokens...');
+      console.log('[Auth] Exchanging auth code for tokens... codeVerifier present:', !!request.codeVerifier);
       const tokenResult = await AuthSession.exchangeCodeAsync(
         {
           clientId:    request.clientId,
@@ -161,8 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log('[Auth] Token exchange successful.');
       await saveTokens(
         tokenResult.accessToken,
-        tokenResult.refreshToken!,
-        tokenResult.idToken!
+        tokenResult.refreshToken ?? '',
+        tokenResult.idToken      ?? ''
       );
       applyToken(tokenResult.accessToken);
     } catch (err: any) {

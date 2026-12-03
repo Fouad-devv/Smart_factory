@@ -1,5 +1,6 @@
 package ma.ensa.coldchain.core.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -38,12 +39,19 @@ public class Alert {
 
     private String message;
 
+    @Column(name = "unit_code")
+    private String unitCode;
+
     @Column(name = "ts", columnDefinition = "TIMESTAMPTZ")
     private Instant ts;
 
     @Builder.Default
     private Boolean acknowledged = false;
 
+    @Column(name = "action_taken")
+    private String actionTaken;
+
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unit_id", insertable = false, updatable = false)
     private ColdUnit unit;

@@ -15,11 +15,15 @@ export default function DashboardScreen() {
   const navigation       = useNavigation<any>();
   const queryClient      = useQueryClient();
 
-  const { data: units, isLoading, refetch } = useQuery<ColdUnit[]>({
+  const { data: units, isLoading, isError, error, refetch } = useQuery<ColdUnit[]>({
     queryKey: ['units'],
     queryFn:  unitsApi.list,
     refetchInterval: 30_000,
   });
+
+  if (isError) {
+    console.error('[Dashboard] units query error:', error);
+  }
 
   // Connect once when authenticated
   useEffect(() => {
@@ -40,9 +44,10 @@ export default function DashboardScreen() {
     });
   }, [units, queryClient]);
 
-  const openUnits = units?.filter(u => u.status === 'EXCURSION').length ?? 0;
-  const atRisk    = units?.filter(u => u.status === 'AT_RISK').length ?? 0;
-  const offline   = units?.filter(u => u.status === 'OFFLINE').length ?? 0;
+  const unitList  = Array.isArray(units) ? units : [];
+  const openUnits = unitList.filter(u => u.status === 'EXCURSION').length;
+  const atRisk    = unitList.filter(u => u.status === 'AT_RISK').length;
+  const offline   = unitList.filter(u => u.status === 'OFFLINE').length;
 
   return (
     <View style={styles.container}>
@@ -50,15 +55,15 @@ export default function DashboardScreen() {
         <Kpi label="Excursions" value={openUnits} color="#E02424" />
         <Kpi label="At Risk"    value={atRisk}    color="#D97706" />
         <Kpi label="Offline"    value={offline}   color="#6B7280" />
-        <Kpi label="Total"      value={units?.length ?? 0} color="#1A56DB" />
+        <Kpi label="Total"      value={unitList.length} color="#1A56DB" />
       </View>
 
       {isLoading ? (
         <ActivityIndicator size="large" color="#1A56DB" style={{ marginTop: 40 }} />
       ) : (
         <FlatList
-          data={units}
-          keyExtractor={u => u.id}
+          data={unitList}
+          keyExtractor={u => String(u.id)}
           renderItem={({ item }) => (
             <UnitCard
               unit={item}
@@ -70,7 +75,11 @@ export default function DashboardScreen() {
             <RefreshControl refreshing={isLoading} onRefresh={refetch} tintColor="#1A56DB" />
           }
           ListEmptyComponent={
-            <Text style={styles.empty}>No units assigned to your account.</Text>
+            <Text style={styles.empty}>
+              {isError
+                ? `API error: ${(error as any)?.response?.status ?? (error as any)?.message ?? 'unknown'}`
+                : 'No units assigned to your account.'}
+            </Text>
           }
         />
       )}

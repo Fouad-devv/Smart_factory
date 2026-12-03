@@ -29,7 +29,7 @@ export async function getDiscovery() {
 export function buildAuthRequest(redirectUri: string) {
   return new AuthSession.AuthRequest({
     clientId:            keycloakClientId,
-    scopes:              ['openid', 'profile', 'email', 'roles', 'offline_access'],
+    scopes:              ['openid', 'profile', 'email', 'roles'],
     redirectUri,
     usePKCE:             true,
     responseType:        AuthSession.ResponseType.Code,
@@ -91,11 +91,13 @@ export async function refreshAccessToken(
     discovery
   );
   if (!result.accessToken) throw new Error('Token refresh failed');
-  await saveTokens(result.accessToken, result.refreshToken!, result.idToken!);
+  const newRefresh = result.refreshToken ?? refreshToken;
+  const newId      = result.idToken      ?? '';
+  await saveTokens(result.accessToken, newRefresh, newId);
   return {
     accessToken:  result.accessToken,
-    refreshToken: result.refreshToken!,
-    idToken:      result.idToken!,
+    refreshToken: newRefresh,
+    idToken:      newId,
   };
 }
 

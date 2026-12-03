@@ -1,5 +1,6 @@
 package ma.ensa.coldchain.core.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -47,6 +48,7 @@ public class ColdUnit {
     @JoinColumn(name = "site_id")
     private Site site;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "unit")
     private List<Sensor> sensors;
 }

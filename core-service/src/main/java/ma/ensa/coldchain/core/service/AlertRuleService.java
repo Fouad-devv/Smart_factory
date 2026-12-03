@@ -7,6 +7,7 @@ import ma.ensa.coldchain.core.model.ColdUnit;
 import ma.ensa.coldchain.core.model.Excursion;
 import ma.ensa.coldchain.core.model.Reading;
 import ma.ensa.coldchain.core.repository.AlertRepository;
+import ma.ensa.coldchain.core.repository.ColdUnitRepository;
 import ma.ensa.coldchain.core.repository.ExcursionRepository;
 import ma.ensa.coldchain.core.websocket.StompEventPublisher;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ public class AlertRuleService {
 
     private final AlertRepository alertRepo;
     private final ExcursionRepository excursionRepo;
+    private final ColdUnitRepository unitRepo;
     private final StompEventPublisher stompPublisher;
     private final ReferenceCacheService referenceCacheService;
 
@@ -47,8 +49,16 @@ public class AlertRuleService {
         // For now we use the unit's target_temp-based bounds as the primary rule.
 
         boolean excursion = temp < tMin || temp > tMax;
-        log.debug("AlertRuleService.evaluate unit={} temp={} range=[{},{}] excursion={}",
-                unit.getUnitCode(), temp, tMin, tMax, excursion);
+        boolean atRisk    = !excursion && (temp < tMin + 1.0 || temp > tMax - 1.0);
+        String newStatus  = excursion ? "EXCURSION" : atRisk ? "AT_RISK" : "ok";
+        log.debug("AlertRuleService.evaluate unit={} temp={} range=[{},{}] excursion={} status={}",
+                unit.getUnitCode(), temp, tMin, tMax, excursion, newStatus);
+
+        if (!newStatus.equals(unit.getStatus())) {
+            unit.setStatus(newStatus);
+            unitRepo.save(unit);
+            stompPublisher.publishUnitStatus(unit.getId(), newStatus);
+        }
 
         if (excursion) {
             Optional<Excursion> open = excursionRepo
@@ -71,6 +81,7 @@ public class AlertRuleService {
 
                 Alert alert = Alert.builder()
                         .unitId(unit.getId())
+                        .unitCode(unit.getUnitCode())
                         .alertType("TEMPERATURE_EXCURSION")
                         .severity(severity)
                         .message("Temperature excursion: " + temp + "°C on unit " + unit.getUnitCode())

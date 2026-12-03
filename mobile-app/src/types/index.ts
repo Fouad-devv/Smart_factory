@@ -1,59 +1,58 @@
-// ── Domain types aligned with the cahier des charges ──────────
+// ── Domain types aligned with the core-service API ─────────────
 
-export type UnitType = 'ROOM' | 'TRUCK';
+export type UnitType = 'refrigerator' | 'freezer' | 'room' | 'truck' | string;
 
-export type UnitStatus = 'COMPLIANT' | 'AT_RISK' | 'EXCURSION' | 'OFFLINE';
+export type UnitStatus = 'ok' | 'AT_RISK' | 'EXCURSION' | 'OFFLINE';
 
-export interface ColdUnit {
-  id: string;
+export interface Site {
+  id: number;
   code: string;
-  type: UnitType;
-  siteCode: string;
-  siteName: string;
-  status: UnitStatus;
-  lastTemperature: number | null;
-  lastHumidity: number | null;
-  doorOpen: boolean;
-  lastReadingAt: string | null;
-  thresholdMin: number;
-  thresholdMax: number;
-  aiRiskScore: number;        // 0–1 breach probability from AI service
-  predictedTemp30min: number | null;
+  name: string;
+  timezone: string;
 }
 
-export type AlertType = 'THRESHOLD' | 'PREDICTIVE' | 'OFFLINE' | 'ANOMALY';
+export interface ColdUnit {
+  id: number;
+  unitCode: string;
+  name: string;
+  unitType: UnitType;
+  targetTemp: number | null;
+  status: UnitStatus;
+  site: Site;
+}
+
 export type AlertSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type AlertStatus = 'OPEN' | 'ACKNOWLEDGED' | 'CLOSED';
 
 export interface Alert {
-  id: string;
-  unitId: string;
-  unitCode: string;
-  type: AlertType;
+  id: number;
+  unitId: number;
+  unitCode: string | null;
+  alertType: string;
   severity: AlertSeverity;
-  status: AlertStatus;
   message: string;
-  createdAt: string;
-  acknowledgedAt: string | null;
-  acknowledgedBy: string | null;
+  ts: string;             // ISO-8601 from Jackson Instant serialization
+  acknowledged: boolean;
   actionTaken: string | null;
 }
 
+export interface ReadingId {
+  sensorId: number;
+  ts: number; // Unix timestamp in seconds (float)
+}
+
 export interface Reading {
-  ts: string;
+  id: ReadingId;
   temperature: number;
   humidity: number;
-  doorOpen: boolean;
 }
 
 export interface Prediction {
-  unitId: string;
-  horizonMin: 15 | 30 | 60;
+  id: number;
+  unitId: number;
+  predictedAt: string;
+  horizon: number;        // minutes
   predictedTemp: number;
-  breachProbability: number;
-  etaBreach: string | null;
-  modelVersion: string;
-  ts: string;
+  confidence: number;     // 0–1
 }
 
 export interface Excursion {

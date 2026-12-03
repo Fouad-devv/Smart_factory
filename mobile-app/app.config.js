@@ -23,8 +23,8 @@ export default {
       keycloakUrl:    `http://${ip}:8180`,
       keycloakRealm:  'coldchain',
       keycloakClientId: 'mobile-app',
-      apiBaseUrl:     `http://${ip}:8080`,
-      wsUrl:          `ws://${ip}:8080/ws`,
+      apiBaseUrl:     `http://${ip}:8088`,
+      wsUrl:          `ws://${ip}:8088/ws`,
     },
   },
 };

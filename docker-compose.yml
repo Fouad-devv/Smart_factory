@@ -143,7 +143,7 @@ services:
 # SERVICES DEVELOPED BY THE TEAM
 # ─────────────────────────────────────────────────────────────
 
-  # API Gateway — Spring Cloud Gateway (port 8080)
+  # API Gateway — Spring Cloud Gateway (port 8088, avoids conflict with ApplicationWebServer on 8080)
   gateway:
     build:
       context: ./gateway
@@ -163,8 +163,10 @@ services:
       ODOO_SYNC_PORT: 8082
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      # JWK URI only — no issuer-claim check, tokens work regardless of KC_HOSTNAME IP
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8180/realms/coldchain/protocol/openid-connect/certs
     ports:
-      - "8080:8080"
+      - "8088:8080"
     networks:
       - coldchain-net
     depends_on:

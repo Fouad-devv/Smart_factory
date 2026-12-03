@@ -11,8 +11,8 @@
   "bruteForceProtected": true,
 
   "accessTokenLifespan": 300,
-  "ssoSessionIdleTimeout": 1800,
-  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 86400,
 
   "roles": {
     "realm": [
@@ -143,8 +143,7 @@
       "protocol": "openid-connect",
       "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
       "protocolMappers": [
-        { "name": "sub",       "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper",                    "config": { "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
-        { "name": "auth_time", "protocol": "openid-connect", "protocolMapper": "oidc-usersessionmodel-note-mapper",  "config": { "claim.name": "auth_time", "note.name": "AUTH_TIME", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "false", "jsonType.label": "long" } }
+        { "name": "sub", "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper", "config": { "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } }
       ]
     },
     {

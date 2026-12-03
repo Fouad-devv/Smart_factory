@@ -1,5 +1,6 @@
 package ma.ensa.coldchain.core.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -34,6 +35,7 @@ public class Site {
 
     private String timezone;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "site")
     private List<ColdUnit> units;
 }

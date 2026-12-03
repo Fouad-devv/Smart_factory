@@ -2,20 +2,120 @@ import React from 'react';
 import {
   View, Text, ScrollView, StyleSheet, ActivityIndicator,
 } from 'react-native';
+import { Svg, Polyline, Line, Text as SvgText } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
-import { VictoryLine, VictoryChart, VictoryAxis } from 'victory-native';
 import { useRoute } from '@react-navigation/native';
 import dayjs from 'dayjs';
 import { unitsApi } from '../services/api';
 import type { Prediction, Reading } from '../types';
 
+// ── Inline SVG temperature chart ───────────────────────────────
+
+interface ChartProps {
+  data: { x: Date; y: number }[];
+  tMin: number;
+  tMax: number;
+}
+
+function TempChart({ data, tMin, tMax }: ChartProps) {
+  const W = 320, H = 160;
+  const PAD = { top: 10, right: 12, bottom: 32, left: 36 };
+  const iW = W - PAD.left - PAD.right;
+  const iH = H - PAD.top - PAD.bottom;
+
+  if (data.length < 2) {
+    return <Text style={styles.noData}>Not enough data for chart.</Text>;
+  }
+
+  const xMin = data[0].x.getTime();
+  const xMax = data[data.length - 1].x.getTime();
+  const yValues = data.map(d => d.y).concat([tMin - 0.5, tMax + 0.5]);
+  const yMin = Math.min(...yValues);
+  const yMax = Math.max(...yValues);
+  const yRange = yMax - yMin || 1;
+  const xRange = xMax - xMin || 1;
+
+  const toX = (t: number) => PAD.left + ((t - xMin) / xRange) * iW;
+  const toY = (v: number) => PAD.top + iH - ((v - yMin) / yRange) * iH;
+
+  const points = data.map(d => `${toX(d.x.getTime())},${toY(d.y)}`).join(' ');
+  const tMaxY = toY(tMax).toFixed(1);
+  const tMinY = toY(tMin).toFixed(1);
+  const x0 = toX(xMin).toFixed(1);
+  const x1 = toX(xMax).toFixed(1);
+
+  // X axis ticks — ~4 labels
+  const tickCount = 4;
+  const xTicks = Array.from({ length: tickCount + 1 }, (_, i) =>
+    xMin + (i / tickCount) * (xMax - xMin)
+  );
+
+  // Y axis ticks — ~4 labels
+  const yStep = Math.ceil(yRange / 4 * 2) / 2;
+  const yTickStart = Math.floor(yMin / yStep) * yStep;
+  const yTicks: number[] = [];
+  for (let v = yTickStart; v <= yMax + 0.01; v += yStep) yTicks.push(v);
+
+  return (
+    <Svg width={W} height={H}>
+      {/* tMax threshold line (red dashed) */}
+      <Line
+        x1={x0} y1={tMaxY} x2={x1} y2={tMaxY}
+        stroke="#E02424" strokeWidth={1} strokeDasharray="4,4"
+      />
+      {/* tMin threshold line (blue dashed) */}
+      <Line
+        x1={x0} y1={tMinY} x2={x1} y2={tMinY}
+        stroke="#1A56DB" strokeWidth={1} strokeDasharray="4,4"
+      />
+      {/* Actual temperature line */}
+      <Polyline
+        points={points}
+        fill="none"
+        stroke="#1A56DB"
+        strokeWidth={2}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      {/* X axis labels */}
+      {xTicks.map((t, i) => (
+        <SvgText
+          key={i}
+          x={toX(t)}
+          y={H - PAD.bottom + 14}
+          fontSize={9}
+          fill="#6B7280"
+          textAnchor="middle"
+        >
+          {dayjs(t).format('HH:mm')}
+        </SvgText>
+      ))}
+      {/* Y axis labels */}
+      {yTicks.map((v, i) => (
+        <SvgText
+          key={i}
+          x={PAD.left - 4}
+          y={toY(v) + 3}
+          fontSize={9}
+          fill="#6B7280"
+          textAnchor="end"
+        >
+          {v.toFixed(1)}
+        </SvgText>
+      ))}
+    </Svg>
+  );
+}
+
+// ── Main screen ────────────────────────────────────────────────
+
 export default function UnitDetailScreen() {
   const route   = useRoute<any>();
-  const unitId  = route.params?.unitId as string;
+  const unitId  = route.params?.unitId as number;
 
   const { data: unit, isLoading: unitLoading } = useQuery({
     queryKey: ['unit', unitId],
-    queryFn:  () => unitsApi.get(unitId),
+    queryFn:  () => unitsApi.get(String(unitId)),
     refetchInterval: 10_000,
   });
 
@@ -27,7 +127,7 @@ export default function UnitDetailScreen() {
 
   const { data: predictions = [] } = useQuery({
     queryKey: ['predictions', unitId],
-    queryFn:  () => unitsApi.predictions(unitId),
+    queryFn:  () => unitsApi.predictions(String(unitId)),
     refetchInterval: 60_000,
   });
 
@@ -37,27 +137,31 @@ export default function UnitDetailScreen() {
 
   if (!unit) return <Text style={styles.error}>Unit not found.</Text>;
 
-  const chartData = readings.map(r => ({
-    x: dayjs(r.ts).toDate(),
-    y: r.temperature,
-  }));
+  const tMin = (unit.targetTemp ?? 4) - 2;
+  const tMax = (unit.targetTemp ?? 4) + 2;
 
-  // Find the 30-min prediction
-  const pred30 = predictions.find((p: Prediction) => p.horizonMin === 30);
+  const latest = readings[0];
+
+  const chartData = readings
+    .slice()
+    .sort((a, b) => a.id.ts - b.id.ts)
+    .map(r => ({ x: dayjs(r.id.ts * 1000).toDate(), y: r.temperature }));
+
+  const pred30 = predictions.find((p: Prediction) => p.horizon === 30);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Header card */}
       <View style={styles.headerCard}>
-        <Text style={styles.unitCode}>{unit.code}</Text>
-        <Text style={styles.unitSite}>{unit.siteName}</Text>
+        <Text style={styles.unitCode}>{unit.unitCode}</Text>
+        <Text style={styles.unitSite}>{unit.site?.name ?? ''}</Text>
         <View style={styles.tempRow}>
           <View>
             <Text style={styles.tempValue}>
-              {unit.lastTemperature?.toFixed(1) ?? '—'} °C
+              {latest?.temperature != null ? `${latest.temperature.toFixed(1)} °C` : '— °C'}
             </Text>
             <Text style={styles.tempRange}>
-              Allowed: {unit.thresholdMin} – {unit.thresholdMax} °C
+              Allowed: {tMin} – {tMax} °C
             </Text>
           </View>
           {pred30 && (
@@ -65,12 +169,12 @@ export default function UnitDetailScreen() {
               <Text style={styles.predLabel}>Pred. 30 min</Text>
               <Text style={[
                 styles.predValue,
-                pred30.breachProbability > 0.7 && { color: '#E02424' },
+                pred30.confidence < 0.3 && { color: '#E02424' },
               ]}>
                 {pred30.predictedTemp.toFixed(1)} °C
               </Text>
               <Text style={styles.predRisk}>
-                {Math.round(pred30.breachProbability * 100)}% risk
+                {Math.round(pred30.confidence * 100)}% conf.
               </Text>
             </View>
           )}
@@ -80,52 +184,18 @@ export default function UnitDetailScreen() {
       {/* Temperature chart — 6h */}
       <View style={styles.chartCard}>
         <Text style={styles.sectionTitle}>Temperature — Last 6 hours</Text>
-        {chartData.length > 1 ? (
-          <VictoryChart
-            width={340}
-            height={200}
-            padding={{ top: 16, bottom: 40, left: 48, right: 16 }}
-          >
-            <VictoryAxis
-              tickFormat={d => dayjs(d).format('HH:mm')}
-              style={{ tickLabels: { fontSize: 10, fill: '#6B7280' } }}
-            />
-            <VictoryAxis
-              dependentAxis
-              style={{ tickLabels: { fontSize: 10, fill: '#6B7280' } }}
-            />
-            {/* Allowed range shading */}
-            <VictoryLine
-              data={[
-                { x: chartData[0]?.x, y: unit.thresholdMax },
-                { x: chartData[chartData.length - 1]?.x, y: unit.thresholdMax },
-              ]}
-              style={{ data: { stroke: '#E02424', strokeDasharray: '4,4', strokeWidth: 1 } }}
-            />
-            <VictoryLine
-              data={[
-                { x: chartData[0]?.x, y: unit.thresholdMin },
-                { x: chartData[chartData.length - 1]?.x, y: unit.thresholdMin },
-              ]}
-              style={{ data: { stroke: '#1A56DB', strokeDasharray: '4,4', strokeWidth: 1 } }}
-            />
-            <VictoryLine
-              data={chartData}
-              style={{ data: { stroke: '#1A56DB', strokeWidth: 2 } }}
-            />
-          </VictoryChart>
-        ) : (
-          <Text style={styles.noData}>Not enough data for chart.</Text>
-        )}
+        <TempChart data={chartData} tMin={tMin} tMax={tMax} />
       </View>
 
-      {/* Door events */}
+      {/* Current status */}
       <View style={styles.infoCard}>
         <Text style={styles.sectionTitle}>Current Status</Text>
-        <Row label="Door" value={unit.doorOpen ? '🔴 Open' : '✅ Closed'} />
-        <Row label="Humidity" value={unit.lastHumidity ? `${unit.lastHumidity.toFixed(0)} %` : '—'} />
+        <Row label="Humidity"
+             value={latest?.humidity != null ? `${latest.humidity.toFixed(0)} %` : '—'} />
         <Row label="Last reading"
-             value={unit.lastReadingAt ? dayjs(unit.lastReadingAt).format('HH:mm:ss') : '—'} />
+             value={latest?.id?.ts ? dayjs(latest.id.ts * 1000).format('HH:mm:ss') : '—'} />
+        <Row label="Unit type" value={unit.unitType ?? '—'} />
+        <Row label="Target temp" value={unit.targetTemp != null ? `${unit.targetTemp} °C` : '—'} />
       </View>
     </ScrollView>
   );

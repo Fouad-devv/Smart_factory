@@ -18,10 +18,10 @@ const SEVERITY_COLOR: Record<string, string> = {
   CRITICAL: '#7C3AED',
 };
 const TYPE_ICON: Record<string, string> = {
-  THRESHOLD:  '🌡️',
-  PREDICTIVE: '🔮',
-  OFFLINE:    '📡',
-  ANOMALY:    '⚠️',
+  TEMPERATURE_EXCURSION: '🌡️',
+  PREDICTIVE:            '🔮',
+  OFFLINE:               '📡',
+  ANOMALY:               '⚠️',
 };
 
 export default function AlertsScreen() {
@@ -36,8 +36,8 @@ export default function AlertsScreen() {
   });
 
   const ack = useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) =>
-      alertsApi.acknowledge(id, text),
+    mutationFn: ({ id, text }: { id: number; text: string }) =>
+      alertsApi.acknowledge(String(id), text),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['alerts'] });
       setSelected(null);
@@ -66,7 +66,7 @@ export default function AlertsScreen() {
     <View style={styles.container}>
       <FlatList
         data={alerts}
-        keyExtractor={a => a.id}
+        keyExtractor={a => String(a.id)}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
           <TouchableOpacity
@@ -75,9 +75,9 @@ export default function AlertsScreen() {
             activeOpacity={0.8}
           >
             <View style={styles.cardHeader}>
-              <Text style={styles.icon}>{TYPE_ICON[item.type] ?? '🔔'}</Text>
+              <Text style={styles.icon}>{TYPE_ICON[item.alertType] ?? '🔔'}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={styles.unit}>{item.unitCode}</Text>
+                <Text style={styles.unit}>{item.unitCode ?? `Unit #${item.unitId}`}</Text>
                 <Text style={styles.message} numberOfLines={2}>{item.message}</Text>
               </View>
               <View style={[
@@ -90,7 +90,7 @@ export default function AlertsScreen() {
                 </Text>
               </View>
             </View>
-            <Text style={styles.time}>{dayjs(item.createdAt).fromNow()}</Text>
+            <Text style={styles.time}>{dayjs(item.ts).fromNow()}</Text>
           </TouchableOpacity>
         )}
         ListEmptyComponent={
@@ -104,7 +104,7 @@ export default function AlertsScreen() {
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Acknowledge Alert</Text>
             <Text style={styles.modalSub}>
-              {selected?.unitCode} — {selected?.message}
+              {selected?.unitCode ?? `Unit #${selected?.unitId}`} — {selected?.message}
             </Text>
             <Text style={styles.inputLabel}>Corrective action taken *</Text>
             <TextInput

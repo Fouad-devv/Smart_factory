@@ -16,8 +16,12 @@ api.interceptors.request.use(async config => {
 });
 
 api.interceptors.response.use(
-  r => r,
+  r => {
+    console.log(`[API] ${r.config.method?.toUpperCase()} ${r.config.url} → ${r.status} | data type: ${typeof r.data} | isArray: ${Array.isArray(r.data)} | preview: ${JSON.stringify(r.data)?.slice(0, 120)}`);
+    return r;
+  },
   async error => {
+    console.error(`[API] ERROR ${error.config?.method?.toUpperCase()} ${error.config?.url} → ${error.response?.status ?? error.message}`);
     if (error.response?.status === 401 && !error.config._retry) {
       error.config._retry = true;
       try {
@@ -28,7 +32,9 @@ api.interceptors.response.use(
           error.config.headers.Authorization = `Bearer ${tokens.accessToken}`;
           return api.request(error.config);
         }
-      } catch { /* refresh failed — fall through to rejection */ }
+      } catch (refreshErr) {
+        console.error('[API] Token refresh failed:', refreshErr);
+      }
     }
     return Promise.reject(error);
   }
@@ -43,21 +49,25 @@ export const unitsApi = {
   get: (id: string): Promise<ColdUnit> =>
     api.get(`/api/v1/units/${id}`).then(r => r.data),
 
-  readings: (unitId: string, hours = 6): Promise<Reading[]> =>
-    api.get(`/api/v1/readings/${unitId}`, { params: { hours } }).then(r => r.data),
+  readings: (unitId: string | number, hours = 6): Promise<Reading[]> => {
+    const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+    return api.get('/api/v1/readings', { params: { unit_id: unitId, limit: 200, since } }).then(r => r.data);
+  },
 
   predictions: (unitId: string): Promise<Prediction[]> =>
-    api.get(`/api/v1/predictions/${unitId}`).then(r => r.data),
+    api.get(`/api/v1/predictions/unit/${unitId}`).then(r => r.data),
 };
 
 // ── Alerts ────────────────────────────────────────────────────
 
 export const alertsApi = {
   list: (status?: string): Promise<Alert[]> =>
-    api.get('/api/v1/alerts', { params: { status } }).then(r => r.data),
+    api.get('/api/v1/alerts', { params: { status } }).then(r =>
+      Array.isArray(r.data) ? r.data : (r.data?.content ?? [])
+    ),
 
   acknowledge: (alertId: string, actionTaken: string): Promise<void> =>
-    api.patch(`/api/v1/alerts/${alertId}/acknowledge`, { actionTaken }).then(() => {}),
+    api.post(`/api/v1/alerts/${alertId}/acknowledge`, { actionTaken }).then(() => {}),
 };
 
 // ── Excursions ────────────────────────────────────────────────

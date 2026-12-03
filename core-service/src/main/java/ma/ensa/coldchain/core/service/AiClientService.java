@@ -62,7 +62,7 @@ public class AiClientService {
                 if (readings.isEmpty()) continue;
 
                 Map<String, Object> request = Map.of(
-                        "unit_id", unit.getId(),
+                        "unit_id", String.valueOf(unit.getId()),
                         "unit_code", unit.getUnitCode(),
                         "readings", readings.stream().map(r -> Map.of(
                                 "ts", r.getId().getTs().toString(),
