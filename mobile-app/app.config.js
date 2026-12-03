@@ -1,4 +1,4 @@
-const ip = process.env.HOST_IP || '10.44.77.54';
+const ip = process.env.HOST_IP || '10.155.167.54';
 
 export default {
   expo: {
