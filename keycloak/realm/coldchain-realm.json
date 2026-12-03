@@ -48,6 +48,30 @@
       "optionalClientScopes": ["offline_access"]
     },
     {
+      "clientId": "web-app",
+      "name": "Cold Chain Web Application",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://*:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": ["openid", "profile", "email", "roles", "web-origins", "acr", "basic"],
+      "optionalClientScopes": ["offline_access"]
+    },
+    {
       "clientId": "api-gateway",
       "name": "API Gateway Resource Server",
       "enabled": true,
