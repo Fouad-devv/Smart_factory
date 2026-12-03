@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Menu, X, Thermometer, LogIn, LayoutDashboard, LogOut, Sun, Moon, Monitor } from 'lucide-react';
+import { Menu, X, Thermometer, LogIn, LayoutDashboard, LogOut, Sun, Moon } from 'lucide-react';
 import { useKeycloak } from '../../auth/KeycloakContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
@@ -12,16 +12,13 @@ const NAV_LINKS = [
 ];
 
 function NavThemeButton() {
-  const { theme, setTheme } = useTheme();
-  const cycle = () => {
-    const next = theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark';
-    setTheme(next);
-  };
-  const Icon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const Icon = isDark ? Sun : Moon;
   return (
     <button
-      onClick={cycle}
-      aria-label="Toggle theme"
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
     >
       <Icon className="w-4.5 h-4.5" />

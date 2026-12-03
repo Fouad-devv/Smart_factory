@@ -49,6 +49,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setTheme = (t: Theme) => {
     setThemeState(t);
+    setResolvedTheme(applyTheme(t));
     try {
       localStorage.setItem('theme', t);
     } catch {

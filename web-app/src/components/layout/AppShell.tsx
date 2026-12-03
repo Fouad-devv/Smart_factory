@@ -74,21 +74,16 @@ function useUnitBreadcrumb(): { parentLabel: string; currentLabel: string } | nu
 }
 
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const cycle = () => {
-    const next = theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark';
-    setTheme(next);
-  };
-  const Icon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
-  const label =
-    theme === 'dark' ? 'Dark theme' : theme === 'light' ? 'Light theme' : 'System theme';
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const Icon = isDark ? Sun : Moon;
 
   return (
     <button
-      onClick={cycle}
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
       className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-      aria-label={`Switch theme. Current: ${label}`}
-      title={label}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
     >
       <Icon className="w-4.5 h-4.5" />
     </button>
