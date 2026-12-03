@@ -95,7 +95,7 @@ function ExcursionRow({ ex }: ExcursionRowProps) {
     <div className="hidden md:grid grid-cols-7 gap-4 px-5 py-4 border-b border-white/5 hover:bg-white/[0.02] transition-colors items-center">
       <div>
         <p className="text-sm font-medium text-white">{ex.unitCode}</p>
-        <p className="text-xs text-slate-500">ID: {ex.id.slice(0, 8)}</p>
+        <p className="text-xs text-slate-500">ID: {String(ex.id).slice(0, 8)}</p>
       </div>
       <div>
         <p className="text-sm text-slate-300">{formatDate(ex.startedAt)}</p>
@@ -147,7 +147,7 @@ function ExcursionCard({ ex }: ExcursionRowProps) {
       <div className="flex items-start justify-between mb-3">
         <div>
           <p className="text-sm font-semibold text-white">{ex.unitCode}</p>
-          <p className="text-xs text-slate-500">ID: {ex.id.slice(0, 8)}…</p>
+          <p className="text-xs text-slate-500">ID: {String(ex.id).slice(0, 8)}…</p>
         </div>
         <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.classes}`}>
           <Icon className="w-3 h-3" />
