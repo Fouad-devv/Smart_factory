@@ -12,8 +12,8 @@ import { fetchExcursions } from '../api/excursions';
 import type { Excursion } from '../types';
 
 // ─── Status config ────────────────────────────────────────────────────────────
-function excursionStatusConfig(status: Excursion['status']) {
-  const map = {
+function excursionStatusConfig(status: string) {
+  const map: Record<string, { label: string; classes: string; icon: typeof AlertCircle }> = {
     OPEN: {
       label: 'Open',
       classes: 'bg-red-500/15 text-red-400 border-red-500/20',
@@ -24,13 +24,22 @@ function excursionStatusConfig(status: Excursion['status']) {
       classes: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
       icon: CheckCircle,
     },
+    ACKNOWLEDGED: {
+      label: 'Acknowledged',
+      classes: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
+      icon: CheckCircle,
+    },
     CLOSED: {
       label: 'Closed',
       classes: 'bg-green-500/15 text-green-400 border-green-500/20',
       icon: XCircle,
     },
   };
-  return map[status];
+  return map[status] ?? {
+    label: status,
+    classes: 'bg-slate-500/15 text-slate-400 border-slate-500/20',
+    icon: TrendingUp,
+  };
 }
 
 function duration(start: string, end: string | null): string {
