@@ -12,6 +12,7 @@ import AlertsPage from './pages/AlertsPage';
 import ExcursionsPage from './pages/ExcursionsPage';
 import QualityPage from './pages/QualityPage';
 import ProfilePage from './pages/ProfilePage';
+import UnitsPage from './pages/UnitsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,6 +65,15 @@ export default function App() {
               element={
                 <AppPage title="Dashboard">
                   <DashboardPage />
+                </AppPage>
+              }
+            />
+
+            <Route
+              path="/units"
+              element={
+                <AppPage title="Cold Units">
+                  <UnitsPage />
                 </AppPage>
               }
             />
