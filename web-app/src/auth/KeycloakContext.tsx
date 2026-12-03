@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import Keycloak from 'keycloak-js';
+import { setApiToken } from '../api/client';
 
 interface KeycloakUser {
   sub: string;
@@ -72,13 +73,17 @@ export function KeycloakProvider({ children }: { children: ReactNode }) {
           roles: (p['roles'] as string[]) ?? [],
         });
         setToken(kc.token ?? null);
+        setApiToken(kc.token ?? null);
       }
       setInitialized(true);
     }).catch(() => {
       setInitialized(true);
     });
 
-    kc.onAuthRefreshSuccess = () => setToken(kc.token ?? null);
+    kc.onAuthRefreshSuccess = () => {
+      setToken(kc.token ?? null);
+      setApiToken(kc.token ?? null);
+    };
     kc.onTokenExpired = () => {
       kc.updateToken(60).catch(() => kc.logout());
     };
