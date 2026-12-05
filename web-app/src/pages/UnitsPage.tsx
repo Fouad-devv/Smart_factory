@@ -10,18 +10,26 @@ import {
   AlertTriangle,
   CheckCircle,
   Target,
+  Snowflake,
+  Truck,
+  Warehouse,
+  Box,
 } from 'lucide-react';
 import { fetchUnits } from '../api/units';
 import type { ColdUnit, UnitStatus } from '../types';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
-import { statusConfig, unitTypeEmoji, formatTargetTemp } from '../lib/unitHelpers';
+import { statusConfig, unitTypeLucideIcon, formatTargetTemp } from '../lib/unitHelpers';
 import { cn } from '../lib/cn';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const UNIT_ICONS: Record<string, any> = { Snowflake, Thermometer, Truck, Warehouse, Box };
 
 function UnitCard({ unit }: { unit: ColdUnit }) {
   const navigate = useNavigate();
   const cfg = statusConfig(unit.status);
+  const UnitIcon = UNIT_ICONS[unitTypeLucideIcon(unit.unitType)] ?? Box;
 
   return (
     <motion.button
@@ -32,13 +40,13 @@ function UnitCard({ unit }: { unit: ColdUnit }) {
       className={cn('w-full text-left surface border-t-2 rounded-2xl p-5 group', cfg.accent)}
     >
       <div className="flex justify-between items-start mb-3">
-        <div className="flex items-center gap-2.5">
-          <span className="text-xl leading-none">{unitTypeEmoji(unit.unitType)}</span>
-          <div>
-            <p className="text-sm font-semibold text-slate-900 dark:text-white leading-tight">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <UnitIcon className="w-5 h-5 shrink-0 text-slate-400 dark:text-slate-500" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white leading-tight truncate max-w-[140px]" title={unit.name}>
               {unit.name}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-500 mt-0.5">{unit.unitCode}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-500 mt-0.5 whitespace-nowrap">{unit.unitCode}</p>
           </div>
         </div>
         <StatusPill status={unit.status} />

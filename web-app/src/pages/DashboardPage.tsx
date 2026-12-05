@@ -10,9 +10,14 @@ import {
   RefreshCw,
   Factory,
   Clock,
-  Target,
+  Thermometer,
   BellRing,
   CheckCircle2,
+  Snowflake,
+  Truck,
+  Warehouse,
+  Box,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   PieChart,
@@ -28,7 +33,7 @@ import type { ColdUnit, UnitStatus, Alert } from '../types';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
-import { statusConfig, unitTypeEmoji, formatTargetTemp } from '../lib/unitHelpers';
+import { statusConfig, unitTypeLucideIcon, formatTargetTemp, formatTemp, tempDeviationColor } from '../lib/unitHelpers';
 import { fromNow, formatAbsolute, parseDate } from '../lib/dates';
 import { cn } from '../lib/cn';
 
@@ -101,6 +106,11 @@ function KpiCard({ icon: Icon, label, value, suffix, iconColor, iconBg, accent, 
   );
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const LUCIDE_UNIT_ICONS: Record<string, any> = {
+  Snowflake, Thermometer, Truck, Warehouse, Box,
+};
+
 // ─── Unit card ───────────────────────────────────────────────────────────────
 function UnitCard({ unit }: { unit: ColdUnit }) {
   const navigate = useNavigate();
@@ -114,13 +124,18 @@ function UnitCard({ unit }: { unit: ColdUnit }) {
 
   const { data: readings } = useQuery({
     queryKey: ['unit-latest', unit.id],
-    queryFn: () => fetchReadings(unit.id, since15m, 1),
+    queryFn: () => fetchReadings(unit.id, since15m, 10),
     refetchInterval: 60_000,
   });
 
-  const latestTs = readings && readings.length > 0
-    ? readings.reduce((a, b) => (a.id.ts > b.id.ts ? a : b)).id.ts
+  const latestReading = readings && readings.length > 0
+    ? readings.reduce((a, b) => (a.id.ts > b.id.ts ? a : b))
     : null;
+
+  const latestTemp = latestReading?.temperature ?? null;
+  const latestTs = latestReading?.id.ts ?? null;
+
+  const UnitIcon = LUCIDE_UNIT_ICONS[unitTypeLucideIcon(unit.unitType)] ?? Box;
 
   return (
     <motion.button
@@ -135,22 +150,27 @@ function UnitCard({ unit }: { unit: ColdUnit }) {
     >
       <div className="flex justify-between items-start mb-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="text-xl leading-none shrink-0">{unitTypeEmoji(unit.unitType)}</span>
+          <UnitIcon className="w-5 h-5 shrink-0 text-slate-400 dark:text-slate-500" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-900 dark:text-white leading-tight truncate">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white leading-tight truncate max-w-[140px]" title={unit.name}>
               {unit.name}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-500">{unit.unitCode}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-500 whitespace-nowrap">{unit.unitCode}</p>
           </div>
         </div>
         <StatusPill status={unit.status} />
       </div>
 
       <div className="flex items-end gap-1 mb-3">
-        <Target className="w-4 h-4 text-slate-400 dark:text-slate-500 mb-1" />
-        <span className="text-2xl font-bold text-slate-900 dark:text-white">
-          {formatTargetTemp(unit.targetTemp)}
+        <Thermometer className="w-4 h-4 text-slate-400 dark:text-slate-500 mb-1 shrink-0" />
+        <span className={cn('text-2xl font-bold', tempDeviationColor(latestTemp, unit.targetTemp))}>
+          {formatTemp(latestTemp)}
         </span>
+        {unit.targetTemp != null && (
+          <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 ml-1">
+            / {formatTargetTemp(unit.targetTemp)}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-white/5">
@@ -481,7 +501,7 @@ export default function DashboardPage() {
     },
     {
       icon: Activity,
-      label: 'Time in range',
+      label: 'Units Nominal',
       value: timeInRange,
       suffix: '%',
       iconColor: 'text-emerald-600 dark:text-emerald-400',
@@ -508,7 +528,7 @@ export default function DashboardPage() {
       loading: excursionsLoading,
     },
     {
-      icon: Target,
+      icon: ShieldAlert,
       label: 'Units at risk',
       value: atRiskUnits,
       iconColor: 'text-purple-600 dark:text-purple-400',
@@ -630,13 +650,13 @@ export default function DashboardPage() {
       {/* Legend */}
       <div className="mt-6 flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-500">
         {[
-          { icon: '❄️', label: 'Freezer' },
-          { icon: '🌡️', label: 'Refrigerator' },
-          { icon: '🚛', label: 'Truck' },
-          { icon: '🏭', label: 'Room' },
+          { Icon: Snowflake, label: 'Freezer' },
+          { Icon: Thermometer, label: 'Refrigerator' },
+          { Icon: Truck, label: 'Truck' },
+          { Icon: Warehouse, label: 'Cold Room' },
         ].map(item => (
           <span key={item.label} className="flex items-center gap-1.5">
-            <span>{item.icon}</span>
+            <item.Icon className="w-3.5 h-3.5" />
             {item.label}
           </span>
         ))}

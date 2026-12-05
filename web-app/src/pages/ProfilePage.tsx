@@ -16,6 +16,7 @@ import { useKeycloak } from '../auth/KeycloakContext';
 import { fetchUnits } from '../api/units';
 import { useTheme, type Theme } from '../context/ThemeContext';
 import { cn } from '../lib/cn';
+import { userDisplayName, userInitials, avatarColor } from '../lib/unitHelpers';
 
 const ROLE_COLOR: Record<string, string> = {
   ADMIN: 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/20',
@@ -40,21 +41,9 @@ export default function ProfilePage() {
     queryFn: fetchUnits,
   });
 
-  const firstPart =
-    user?.given_name && user?.family_name
-      ? `${user.given_name} ${user.family_name}`.trim()
-      : user?.given_name ?? user?.family_name ?? user?.preferred_username ?? 'User';
-
-  const displayName = firstPart || 'User';
-
-  const initials =
-    displayName
-      .split(' ')
-      .map(n => n[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join('')
-      .toUpperCase() || 'U';
+  const displayName = userDisplayName(user);
+  const initials = userInitials(displayName);
+  const gradient = avatarColor(displayName);
 
   const appRoles = user?.roles?.filter(r => !SYSTEM_ROLES.includes(r)) ?? [];
 
@@ -77,7 +66,7 @@ export default function ProfilePage() {
       <div className="surface rounded-2xl overflow-hidden mb-4">
         <div className="h-20 bg-gradient-to-r from-blue-200/50 via-blue-100/40 to-indigo-200/40 dark:from-blue-900/40 dark:via-indigo-900/40 dark:to-purple-900/40 relative">
           <div className="absolute -bottom-8 left-5">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-xl font-black text-white shadow-lg shadow-blue-500/30 ring-4 ring-white dark:ring-slate-900">
+            <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${gradient} flex items-center justify-center text-xl font-black text-white shadow-lg ring-4 ring-white dark:ring-slate-900`}>
               {initials}
             </div>
           </div>

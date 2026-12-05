@@ -48,11 +48,10 @@ function excursionStatusConfig(status: string) {
   );
 }
 
-function tempClass(t: number | null | undefined): string {
-  const v = t ?? 0;
-  if (v > 10) return 'text-red-600 dark:text-red-400';
-  if (v > 5) return 'text-amber-600 dark:text-amber-400';
-  return 'text-emerald-600 dark:text-emerald-400';
+// In an excursion table, any maxTemp value is by definition a breach.
+// Use red unconditionally; the value itself communicates the magnitude.
+function tempClass(_t: number | null | undefined): string {
+  return 'text-red-600 dark:text-red-400';
 }
 
 function ExcursionRow({ ex }: { ex: Excursion }) {

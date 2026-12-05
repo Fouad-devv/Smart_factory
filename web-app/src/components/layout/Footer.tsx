@@ -1,4 +1,5 @@
 import { Thermometer, Github } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -22,8 +23,11 @@ export default function Footer() {
             </p>
             <div className="flex gap-3 mt-6">
               <a
-                href="https://github.com"
+                href="https://github.com/Fouad-Devv"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="w-9 h-9 rounded-lg glass flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                aria-label="GitHub"
               >
                 <Github className="w-4 h-4" />
               </a>
@@ -33,11 +37,19 @@ export default function Footer() {
           <div>
             <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Platform</h4>
             <ul className="space-y-3">
-              {['Dashboard', 'Alerts', 'AI Predictions', 'Quality Decisions', 'Reports'].map(item => (
-                <li key={item}>
-                  <span className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer">
-                    {item}
-                  </span>
+              {[
+                { label: 'Dashboard', to: '/dashboard' },
+                { label: 'Units', to: '/units' },
+                { label: 'Alerts', to: '/alerts' },
+                { label: 'Excursions', to: '/excursions' },
+              ].map(item => (
+                <li key={item.label}>
+                  <Link
+                    to={item.to}
+                    className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors"
+                  >
+                    {item.label}
+                  </Link>
                 </li>
               ))}
             </ul>

@@ -4,6 +4,7 @@ import { useKeycloak } from '../../auth/KeycloakContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import { cn } from '../../lib/cn';
+import { userDisplayName, userInitials, avatarColor } from '../../lib/unitHelpers';
 
 const NAV_LINKS = [
   { label: 'Features', href: '#features' },
@@ -17,7 +18,7 @@ function NavThemeButton() {
   const Icon = isDark ? Sun : Moon;
   return (
     <button
-      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      onClick={e => setTheme(isDark ? 'light' : 'dark', e.currentTarget)}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
     >
@@ -38,18 +39,9 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const displayName = user?.given_name
-    ? `${user.given_name} ${user.family_name ?? ''}`.trim()
-    : user?.preferred_username ?? '';
-
-  const initials =
-    displayName
-      .split(' ')
-      .map(n => n[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join('')
-      .toUpperCase() || 'U';
+  const displayName = userDisplayName(user);
+  const initials = userInitials(displayName);
+  const gradient = avatarColor(displayName);
 
   return (
     <header
@@ -91,7 +83,7 @@ export default function Navbar() {
                   onClick={() => navigate('/dashboard')}
                   className="flex items-center gap-2 pl-1 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 transition-colors"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
+                  <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center text-xs font-bold text-white`}>
                     {initials}
                   </div>
                   <span className="text-sm text-slate-700 dark:text-slate-200 max-w-[120px] truncate">

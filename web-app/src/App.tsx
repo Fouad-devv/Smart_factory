@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { KeycloakProvider } from './auth/KeycloakContext';
 import ProtectedRoute from './auth/ProtectedRoute';
@@ -12,9 +12,9 @@ import DashboardPage from './pages/DashboardPage';
 import UnitDetailPage from './pages/UnitDetailPage';
 import AlertsPage from './pages/AlertsPage';
 import ExcursionsPage from './pages/ExcursionsPage';
-import QualityPage from './pages/QualityPage';
 import ProfilePage from './pages/ProfilePage';
 import UnitsPage from './pages/UnitsPage';
+import { LayoutDashboard, Home, AlertTriangle } from 'lucide-react';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,6 +43,47 @@ function AppPage({ children }: { children: React.ReactNode }) {
   );
 }
 
+function NotFoundPage() {
+  return (
+    <div className="min-h-[70vh] flex items-center justify-center px-4">
+      <div className="text-center max-w-md">
+        <div className="relative mx-auto mb-8 w-32 h-32">
+          <div className="absolute inset-0 rounded-full bg-gradient-to-br from-blue-500/20 to-indigo-500/20 dark:from-blue-600/20 dark:to-indigo-600/20 blur-2xl" />
+          <div className="relative w-32 h-32 rounded-3xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center border border-slate-200 dark:border-white/10">
+            <AlertTriangle className="w-14 h-14 text-slate-300 dark:text-slate-600" />
+          </div>
+        </div>
+        <p className="text-sm font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-widest mb-3">
+          404 — Page not found
+        </p>
+        <h1 className="text-3xl font-black text-slate-900 dark:text-white mb-4">
+          Somewhere off the cold chain
+        </h1>
+        <p className="text-slate-500 dark:text-slate-400 mb-8 leading-relaxed">
+          The page you're looking for doesn't exist or was moved.
+          Head back to safety below.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Link
+            to="/dashboard"
+            className="btn-primary text-sm px-6 py-2.5"
+          >
+            <LayoutDashboard className="w-4 h-4" />
+            Go to Dashboard
+          </Link>
+          <Link
+            to="/"
+            className="btn-secondary text-sm px-6 py-2.5"
+          >
+            <Home className="w-4 h-4" />
+            Back to Home
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -67,21 +108,18 @@ export default function App() {
               <Route path="/units/:id" element={<AppPage><UnitDetailPage /></AppPage>} />
               <Route path="/alerts" element={<AppPage><AlertsPage /></AppPage>} />
               <Route path="/excursions" element={<AppPage><ExcursionsPage /></AppPage>} />
-              <Route path="/quality" element={<AppPage><QualityPage /></AppPage>} />
               <Route path="/profile" element={<AppPage><ProfilePage /></AppPage>} />
+
+              {/* Quality removed — redirect to dashboard */}
+              <Route path="/quality" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/quality/*" element={<Navigate to="/dashboard" replace />} />
 
               {/* 404 */}
               <Route
                 path="*"
                 element={
                   <PublicLayout>
-                    <div className="min-h-[60vh] flex items-center justify-center">
-                      <div className="text-center">
-                        <div className="text-6xl font-black text-slate-300 dark:text-slate-700 mb-4">404</div>
-                        <p className="text-slate-500 mb-6">Page not found</p>
-                        <Link to="/" className="btn-primary">Go home</Link>
-                      </div>
-                    </div>
+                    <NotFoundPage />
                   </PublicLayout>
                 }
               />

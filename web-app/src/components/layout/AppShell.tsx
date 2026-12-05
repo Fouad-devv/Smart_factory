@@ -8,7 +8,6 @@ import {
   Wifi,
   AlertTriangle,
   TrendingUp,
-  Package,
   User,
   ChevronLeft,
   ChevronRight,
@@ -26,6 +25,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { fetchAlerts } from '../../api/alerts';
 import { fetchUnit } from '../../api/units';
 import { cn } from '../../lib/cn';
+import { userDisplayName, userInitials, avatarColor } from '../../lib/unitHelpers';
 
 interface NavItem {
   label: string;
@@ -38,7 +38,6 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Units', icon: Wifi, path: '/units' },
   { label: 'Alerts', icon: AlertTriangle, path: '/alerts' },
   { label: 'Excursions', icon: TrendingUp, path: '/excursions' },
-  { label: 'Quality', icon: Package, path: '/quality' },
   { label: 'Profile', icon: User, path: '/profile' },
 ];
 
@@ -47,7 +46,6 @@ const PAGE_TITLES: Record<string, string> = {
   '/units': 'Units',
   '/alerts': 'Alerts',
   '/excursions': 'Excursions',
-  '/quality': 'Quality',
   '/profile': 'Profile',
 };
 
@@ -80,7 +78,7 @@ function ThemeToggle() {
 
   return (
     <button
-      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      onClick={e => setTheme(isDark ? 'light' : 'dark', e.currentTarget)}
       className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -93,13 +91,14 @@ function ThemeToggle() {
 interface UserMenuProps {
   displayName: string;
   initials: string;
+  avatarGradient: string;
   email: string | undefined;
   roles: string[];
   onLogout: () => void;
   onProfile: () => void;
 }
 
-function UserMenu({ displayName, initials, email, roles, onLogout, onProfile }: UserMenuProps) {
+function UserMenu({ displayName, initials, avatarGradient, email, roles, onLogout, onProfile }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { theme, setTheme } = useTheme();
@@ -124,7 +123,7 @@ function UserMenu({ displayName, initials, email, roles, onLogout, onProfile }: 
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
+        <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-xs font-bold text-white`}>
           {initials}
         </div>
         <span className="hidden sm:inline text-sm text-slate-700 dark:text-slate-200 max-w-[120px] truncate">
@@ -245,17 +244,9 @@ export default function AppShell({ children }: AppShellProps) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const displayName = user?.given_name
-    ? `${user.given_name} ${user.family_name ?? ''}`.trim()
-    : user?.preferred_username ?? 'User';
-
-  const initials = displayName
-    .split(' ')
-    .map(n => n[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase() || 'U';
+  const displayName = userDisplayName(user);
+  const initials = userInitials(displayName);
+  const avatarGradient = avatarColor(displayName);
 
   const topPageTitle =
     PAGE_TITLES[location.pathname] ??
@@ -351,7 +342,7 @@ export default function AppShell({ children }: AppShellProps) {
       >
         {!collapsed ? (
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
+            <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-xs font-bold text-white shrink-0`}>
               {initials}
             </div>
             <div className="flex-1 min-w-0">
@@ -372,7 +363,7 @@ export default function AppShell({ children }: AppShellProps) {
           </div>
         ) : (
           <>
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
+            <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-xs font-bold text-white`}>
               {initials}
             </div>
             <button
@@ -471,6 +462,7 @@ export default function AppShell({ children }: AppShellProps) {
             <UserMenu
               displayName={displayName}
               initials={initials}
+              avatarGradient={avatarGradient}
               email={user?.email}
               roles={user?.roles ?? []}
               onLogout={logout}
