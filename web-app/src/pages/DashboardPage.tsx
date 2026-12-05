@@ -28,7 +28,6 @@ import {
 } from 'recharts';
 import { fetchUnits, fetchReadings } from '../api/units';
 import { fetchAlerts } from '../api/alerts';
-import { fetchExcursions } from '../api/excursions';
 import type { ColdUnit, UnitStatus, Alert } from '../types';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -473,19 +472,11 @@ export default function DashboardPage() {
     refetchInterval: 15_000,
   });
 
-  const { data: excursions, isLoading: excursionsLoading } = useQuery({
-    queryKey: ['excursions'],
-    queryFn: fetchExcursions,
-    refetchInterval: 15_000,
-  });
-
   const unitsList = units ?? [];
   const totalUnits = unitsList.length;
   const openAlerts = alerts?.length ?? 0;
-  const openExcursions = excursions?.filter(e => e.status === 'OPEN').length ?? 0;
-  const atRiskUnits = unitsList.filter(
-    u => u.status === 'AT_RISK' || u.status === 'EXCURSION'
-  ).length;
+  const openExcursions = unitsList.filter(u => u.status === 'EXCURSION').length;
+  const atRiskUnits = unitsList.filter(u => u.status === 'AT_RISK').length;
   const okCount = unitsList.filter(u => u.status === 'ok').length;
   const timeInRange = totalUnits === 0 ? 0 : Math.round((okCount / totalUnits) * 100);
 
@@ -525,7 +516,7 @@ export default function DashboardPage() {
       iconColor: 'text-rose-600 dark:text-rose-400',
       iconBg: 'bg-rose-50 dark:bg-rose-500/10',
       accent: 'bg-rose-500/50',
-      loading: excursionsLoading,
+      loading: unitsLoading,
     },
     {
       icon: ShieldAlert,
