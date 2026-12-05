@@ -55,10 +55,10 @@ export interface Prediction {
 export interface Excursion {
   id: string;
   unitId: string;
-  unitCode: string;
-  startedAt: string;
-  endedAt: string | null;
-  maxTemp: number;
+  unitCode: string | null;
+  startedAt: string | number | null;
+  endedAt: string | number | null;
+  maxTemp: number | null;
   mkt: number | null;
   status: 'OPEN' | 'ACK' | 'CLOSED';
   lotIds: string[];

@@ -3,16 +3,23 @@
 
 const LOCALE = 'en-GB';
 
-export function parseDate(value: string | number | null | undefined): Date | null {
+export function parseDate(value: string | number | null | undefined | unknown[]): Date | null {
   if (value === null || value === undefined || value === '') return null;
+  // Java LocalDateTime / LocalDate array: [year, month(1-indexed), day, hour?, minute?, second?, nano?]
+  if (Array.isArray(value)) {
+    const [y, mo, d, h = 0, m = 0, s = 0, ns = 0] = value as number[];
+    if (!y || !mo || !d) return null;
+    const date = new Date(y, mo - 1, d, h, m, s, Math.floor(ns / 1_000_000));
+    return isNaN(date.getTime()) ? null : date;
+  }
   if (typeof value === 'number') {
     if (!isFinite(value)) return null;
     // < 1e12 → epoch seconds, else epoch ms
-    const d = new Date(value < 1e12 ? value * 1000 : value);
-    return isNaN(d.getTime()) ? null : d;
+    const date = new Date(value < 1e12 ? value * 1000 : value);
+    return isNaN(date.getTime()) ? null : date;
   }
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? null : d;
+  const date = new Date(value as string);
+  return isNaN(date.getTime()) ? null : date;
 }
 
 export function fromNow(value: string | number | null | undefined): string {

@@ -30,7 +30,7 @@ public class AlertController {
     public ResponseEntity<List<Alert>> listAlerts(
             @RequestParam(value = "acknowledged", required = false) Boolean acknowledged) {
         if (Boolean.TRUE.equals(acknowledged)) {
-            return ResponseEntity.ok(alertRepository.findAllByOrderByTsDesc());
+            return ResponseEntity.ok(alertRepository.findByAcknowledgedTrueOrderByTsDesc());
         }
         return ResponseEntity.ok(alertRepository.findByAcknowledgedFalseOrderByTsDesc());
     }

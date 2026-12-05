@@ -15,6 +15,8 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     List<Alert> findByAcknowledgedFalseOrderByTsDesc();
 
+    List<Alert> findByAcknowledgedTrueOrderByTsDesc();
+
     Page<Alert> findAllByOrderByTsDesc(Pageable pageable);
 
     List<Alert> findAllByOrderByTsDesc();

@@ -66,10 +66,10 @@ export const unitsApi = {
 // ── Alerts ────────────────────────────────────────────────────
 
 export const alertsApi = {
-  list: (status?: string): Promise<Alert[]> =>
-    api.get('/api/v1/alerts', { params: { status } }).then(r =>
-      Array.isArray(r.data) ? r.data : (r.data?.content ?? [])
-    ),
+  list: (tab?: 'OPEN' | 'ACK'): Promise<Alert[]> =>
+    api.get('/api/v1/alerts', {
+      params: tab === 'ACK' ? { acknowledged: true } : { acknowledged: false },
+    }).then(r => Array.isArray(r.data) ? r.data : (r.data?.content ?? [])),
 
   acknowledge: (alertId: string, actionTaken: string): Promise<void> =>
     api.post(`/api/v1/alerts/${alertId}/acknowledge`, { actionTaken }).then(() => {}),
