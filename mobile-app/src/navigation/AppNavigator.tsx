@@ -3,60 +3,61 @@ import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthContext';
-import LoginScreen          from '../screens/LoginScreen';
-import DashboardScreen      from '../screens/DashboardScreen';
-import AlertsScreen         from '../screens/AlertsScreen';
-import ProfileScreen        from '../screens/ProfileScreen';
-import UnitDetailScreen     from '../screens/UnitDetailScreen';
-import ScanLotScreen        from '../screens/ScanLotScreen';
+import LoginScreen           from '../screens/LoginScreen';
+import DashboardScreen       from '../screens/DashboardScreen';
+import UnitsScreen           from '../screens/UnitsScreen';
+import AlertsScreen          from '../screens/AlertsScreen';
+import ProfileScreen         from '../screens/ProfileScreen';
+import UnitDetailScreen      from '../screens/UnitDetailScreen';
 import QualityDecisionScreen from '../screens/QualityDecisionScreen';
 
 const Tab   = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
+const BRAND = '#1A56DB';
+
 const HEADER = {
-  headerStyle:      { backgroundColor: '#1A56DB' },
+  headerStyle:      { backgroundColor: BRAND },
   headerTintColor:  '#fff',
   headerTitleStyle: { fontWeight: '700' as const },
 };
 
+const TAB_ICONS: Record<string, { active: string; inactive: string }> = {
+  Dashboard: { active: 'grid',           inactive: 'grid-outline' },
+  Units:     { active: 'thermometer',    inactive: 'thermometer-outline' },
+  Alerts:    { active: 'notifications',  inactive: 'notifications-outline' },
+  Profile:   { active: 'person',         inactive: 'person-outline' },
+};
+
 function MainTabs() {
   return (
-    <Tab.Navigator screenOptions={{ ...HEADER, tabBarActiveTintColor: '#1A56DB' }}>
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-        options={{
-          title: 'Cold Units',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>🌡️</Text>,
-        }}
-      />
-      <Tab.Screen
-        name="Alerts"
-        component={AlertsScreen}
-        options={{
-          title: 'Alerts',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>🔔</Text>,
-        }}
-      />
-      <Tab.Screen
-        name="Scan"
-        component={ScanLotScreen}
-        options={{
-          title: 'Scan Lot',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>📷</Text>,
-        }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>👤</Text>,
-        }}
-      />
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        ...HEADER,
+        tabBarActiveTintColor:   BRAND,
+        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarStyle: {
+          backgroundColor: '#fff',
+          borderTopColor: '#E5E7EB',
+          borderTopWidth: 1,
+          height: 60,
+          paddingBottom: 8,
+          paddingTop: 6,
+          elevation: 8,
+        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarIcon: ({ focused, color }) => {
+          const cfg = TAB_ICONS[route.name] ?? { active: 'ellipse', inactive: 'ellipse-outline' };
+          return <Ionicons name={(focused ? cfg.active : cfg.inactive) as any} size={22} color={color} />;
+        },
+      })}
+    >
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Dashboard' }} />
+      <Tab.Screen name="Units"     component={UnitsScreen}     options={{ title: 'Cold Units' }} />
+      <Tab.Screen name="Alerts"    component={AlertsScreen}    options={{ title: 'Alerts' }} />
+      <Tab.Screen name="Profile"   component={ProfileScreen}   options={{ title: 'Profile' }} />
     </Tab.Navigator>
   );
 }
@@ -72,17 +73,9 @@ function AuthStack() {
 function AppStack() {
   return (
     <Stack.Navigator>
-      <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
-      <Stack.Screen
-        name="UnitDetail"
-        component={UnitDetailScreen}
-        options={{ title: 'Unit Detail', ...HEADER }}
-      />
-      <Stack.Screen
-        name="QualityDecision"
-        component={QualityDecisionScreen}
-        options={{ title: 'Quality Decision', ...HEADER }}
-      />
+      <Stack.Screen name="Main"            component={MainTabs}            options={{ headerShown: false }} />
+      <Stack.Screen name="UnitDetail"      component={UnitDetailScreen}    options={{ title: 'Unit Detail',     ...HEADER }} />
+      <Stack.Screen name="QualityDecision" component={QualityDecisionScreen} options={{ title: 'Quality Decision', ...HEADER }} />
     </Stack.Navigator>
   );
 }
@@ -90,11 +83,9 @@ function AppStack() {
 export default function AppNavigator() {
   const { isAuthenticated, isLoading } = useAuth();
 
-  // Show spinner only during the initial session-restore check,
-  // NOT during the login flow (LoginScreen handles that itself).
   if (isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1A56DB' }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: BRAND }}>
         <ActivityIndicator size="large" color="#fff" />
       </View>
     );

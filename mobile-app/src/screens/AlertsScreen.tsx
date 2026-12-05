@@ -4,12 +4,18 @@ import {
   TextInput, Alert, ActivityIndicator,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { alertsApi } from '../services/api';
 import type { Alert as ColdAlert } from '../types';
 
 dayjs.extend(relativeTime);
+
+// Backend sends ts as epoch seconds (same as readings), not milliseconds.
+function fromNow(ts: string | number): string {
+  return dayjs.unix(Number(ts)).fromNow();
+}
 
 const SEVERITY_COLOR: Record<string, string> = {
   LOW:      '#057A55',
@@ -18,10 +24,10 @@ const SEVERITY_COLOR: Record<string, string> = {
   CRITICAL: '#7C3AED',
 };
 const TYPE_ICON: Record<string, string> = {
-  TEMPERATURE_EXCURSION: '🌡️',
-  PREDICTIVE:            '🔮',
-  OFFLINE:               '📡',
-  ANOMALY:               '⚠️',
+  TEMPERATURE_EXCURSION: 'thermometer-outline',
+  PREDICTIVE:            'analytics-outline',
+  OFFLINE:               'wifi-outline',
+  ANOMALY:               'warning-outline',
 };
 
 export default function AlertsScreen() {
@@ -75,7 +81,13 @@ export default function AlertsScreen() {
             activeOpacity={0.8}
           >
             <View style={styles.cardHeader}>
-              <Text style={styles.icon}>{TYPE_ICON[item.alertType] ?? '🔔'}</Text>
+              <View style={styles.iconWrap}>
+                <Ionicons
+                  name={(TYPE_ICON[item.alertType] ?? 'notifications-outline') as any}
+                  size={22}
+                  color={SEVERITY_COLOR[item.severity] ?? '#6B7280'}
+                />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.unit}>{item.unitCode ?? `Unit #${item.unitId}`}</Text>
                 <Text style={styles.message} numberOfLines={2}>{item.message}</Text>
@@ -90,7 +102,7 @@ export default function AlertsScreen() {
                 </Text>
               </View>
             </View>
-            <Text style={styles.time}>{dayjs(item.ts).fromNow()}</Text>
+            <Text style={styles.time}>{fromNow(item.ts)}</Text>
           </TouchableOpacity>
         )}
         ListEmptyComponent={
@@ -148,7 +160,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08, shadowRadius: 4,
   },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  icon: { fontSize: 28 },
+  iconWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
   unit: { fontSize: 15, fontWeight: '700', color: '#111928' },
   message: { fontSize: 13, color: '#4B5563', marginTop: 4, lineHeight: 18 },
   severity: {
