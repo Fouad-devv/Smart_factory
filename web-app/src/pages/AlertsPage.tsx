@@ -247,15 +247,18 @@ const FILTERS: Array<{ label: string; value: string }> = [
   { label: 'Critical', value: 'CRITICAL' },
 ];
 
+type TabValue = 'OPEN' | 'ACK';
+
 export default function AlertsPage() {
+  const [tab, setTab]       = useState<TabValue>('OPEN');
   const [filter, setFilter] = useState<string>('ALL');
   const [ackTarget, setAckTarget] = useState<Alert | null>(null);
 
   const queryClient = useQueryClient();
 
   const { data: alerts, isLoading } = useQuery({
-    queryKey: ['alerts'],
-    queryFn: () => fetchAlerts(),
+    queryKey: ['alerts', tab],
+    queryFn: () => fetchAlerts(tab),
     refetchInterval: 15_000,
   });
 
@@ -273,15 +276,15 @@ export default function AlertsPage() {
     mutationFn: ({ id, action }: { id: number; action: string }) =>
       acknowledgeAlert(id, action),
     onMutate: async ({ id }) => {
-      await queryClient.cancelQueries({ queryKey: ['alerts'] });
-      const previous = queryClient.getQueryData<Alert[]>(['alerts']);
-      queryClient.setQueryData<Alert[]>(['alerts'], prev =>
-        (prev ?? []).map(a => (a.id === id ? { ...a, acknowledged: true } : a))
+      await queryClient.cancelQueries({ queryKey: ['alerts', 'OPEN'] });
+      const previous = queryClient.getQueryData<Alert[]>(['alerts', 'OPEN']);
+      queryClient.setQueryData<Alert[]>(['alerts', 'OPEN'], prev =>
+        (prev ?? []).filter(a => a.id !== id)
       );
       return { previous };
     },
     onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(['alerts'], ctx.previous);
+      if (ctx?.previous) queryClient.setQueryData(['alerts', 'OPEN'], ctx.previous);
       toast.error('Failed to acknowledge alert');
     },
     onSuccess: () => {
@@ -289,8 +292,9 @@ export default function AlertsPage() {
       setAckTarget(null);
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['alerts'] });
       queryClient.invalidateQueries({ queryKey: ['alerts', 'OPEN'] });
+      queryClient.invalidateQueries({ queryKey: ['alerts', 'ACK'] });
+      queryClient.invalidateQueries({ queryKey: ['alerts'] });
     },
   });
 
@@ -299,22 +303,23 @@ export default function AlertsPage() {
     return a.severity === filter;
   });
 
-  const openCount = alerts?.filter(a => !a.acknowledged).length ?? 0;
+  const TABS: Array<{ label: string; value: TabValue }> = [
+    { label: 'Open', value: 'OPEN' },
+    { label: 'Acknowledged', value: 'ACK' },
+  ];
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">Alerts</h2>
-          {openCount > 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              {openCount} open {openCount === 1 ? 'alert' : 'alerts'} require attention
-            </p>
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              All alerts acknowledged.
-            </p>
-          )}
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            {tab === 'OPEN'
+              ? (alerts?.length ?? 0) > 0
+                ? `${alerts?.length} open ${alerts?.length === 1 ? 'alert' : 'alerts'} require attention`
+                : 'All clear — no open alerts.'
+              : `${alerts?.length ?? 0} acknowledged ${(alerts?.length ?? 0) === 1 ? 'alert' : 'alerts'}`}
+          </p>
         </div>
         <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-500">
           <Filter className="w-4 h-4" />
@@ -322,7 +327,25 @@ export default function AlertsPage() {
         </div>
       </div>
 
-      {/* Filter tabs */}
+      {/* Open / Acknowledged tabs */}
+      <div className="flex gap-1 mb-4 surface p-1 rounded-xl w-fit">
+        {TABS.map(t => (
+          <button
+            key={t.value}
+            onClick={() => { setTab(t.value); setFilter('ALL'); }}
+            className={cn(
+              'text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors',
+              tab === t.value
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Severity filter chips */}
       <div className="flex gap-2 flex-wrap mb-6 surface p-1 rounded-xl w-fit">
         {FILTERS.map(f => {
           const count =
@@ -368,9 +391,11 @@ export default function AlertsPage() {
         <div className="surface rounded-2xl">
           <EmptyState
             icon={CheckCircle}
-            title="All clear"
+            title={tab === 'OPEN' ? 'All clear' : 'No acknowledged alerts'}
             description={
-              filter === 'ALL' ? 'No alerts at this time.' : `No ${filter.toLowerCase()} alerts.`
+              tab === 'OPEN'
+                ? filter === 'ALL' ? 'No open alerts at this time.' : `No ${filter.toLowerCase()} open alerts.`
+                : filter === 'ALL' ? 'No alerts have been acknowledged yet.' : `No ${filter.toLowerCase()} acknowledged alerts.`
             }
           />
         </div>
