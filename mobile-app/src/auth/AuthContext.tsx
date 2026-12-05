@@ -107,6 +107,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // ── Proactive token refresh — schedule 60s before expiry ──
+  useEffect(() => {
+    if (!accessToken) return;
+    try {
+      const { exp } = decodeJwt(accessToken) as { exp: number };
+      const msUntilRefresh = exp * 1000 - Date.now() - 60_000;
+      if (msUntilRefresh <= 0) {
+        silentRefresh();
+        return;
+      }
+      const timer = setTimeout(() => silentRefresh(), msUntilRefresh);
+      return () => clearTimeout(timer);
+    } catch {
+      // malformed token — let the 401 interceptor handle it
+    }
+  }, [accessToken]);
+
   // ── Login (Authorization Code + PKCE) ────────────────────
 
   const login = useCallback(async () => {

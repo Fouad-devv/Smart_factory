@@ -9,6 +9,11 @@ const api = axios.create({ baseURL: BASE_URL, timeout: 10_000 });
 
 // ── JWT injection + silent refresh on 401 ─────────────────────
 
+// Single in-flight refresh promise — prevents concurrent 401s from each
+// independently calling refreshAccessToken and invalidating each other's
+// refresh token (Keycloak rotates refresh tokens on each use).
+let pendingRefresh: Promise<{ accessToken: string; refreshToken: string; idToken: string }> | null = null;
+
 api.interceptors.request.use(async config => {
   const token = await loadAccessToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -16,22 +21,22 @@ api.interceptors.request.use(async config => {
 });
 
 api.interceptors.response.use(
-  r => {
-    console.log(`[API] ${r.config.method?.toUpperCase()} ${r.config.url} → ${r.status} | data type: ${typeof r.data} | isArray: ${Array.isArray(r.data)} | preview: ${JSON.stringify(r.data)?.slice(0, 120)}`);
-    return r;
-  },
+  r => r,
   async error => {
-    console.error(`[API] ERROR ${error.config?.method?.toUpperCase()} ${error.config?.url} → ${error.response?.status ?? error.message}`);
     if (error.response?.status === 401 && !error.config._retry) {
       error.config._retry = true;
       try {
-        const rt        = await loadRefreshToken();
-        const discovery = await getDiscovery();
-        if (rt) {
-          const tokens = await refreshAccessToken(rt, discovery);
-          error.config.headers.Authorization = `Bearer ${tokens.accessToken}`;
-          return api.request(error.config);
+        const rt = await loadRefreshToken();
+        if (!rt) return Promise.reject(error);
+        if (!pendingRefresh) {
+          const discovery = await getDiscovery();
+          pendingRefresh = refreshAccessToken(rt, discovery).finally(() => {
+            pendingRefresh = null;
+          });
         }
+        const tokens = await pendingRefresh;
+        error.config.headers.Authorization = `Bearer ${tokens.accessToken}`;
+        return api.request(error.config);
       } catch (refreshErr) {
         console.error('[API] Token refresh failed:', refreshErr);
       }
