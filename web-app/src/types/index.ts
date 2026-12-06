@@ -59,9 +59,8 @@ export interface Excursion {
   startedAt: string | number | null;
   endedAt: string | number | null;
   maxTemp: number | null;
-  mkt: number | null;
-  status: 'OPEN' | 'ACK' | 'CLOSED';
-  lotIds: string[];
+  status: 'OPEN' | 'CLOSED' | 'ACKNOWLEDGED';
+  actionTaken: string | null;
 }
 
 export interface Lot {

@@ -9,11 +9,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/excursions")
@@ -60,5 +63,21 @@ public class ExcursionController {
         return excursionRepository.findById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * POST /api/v1/excursions/{id}/acknowledge — mark an excursion as acknowledged.
+     */
+    @PostMapping("/{id}/acknowledge")
+    public ResponseEntity<Excursion> acknowledgeExcursion(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        return excursionRepository.findById(id).map(ex -> {
+            ex.setStatus("acknowledged");
+            if (body != null && body.containsKey("actionTaken")) {
+                ex.setActionTaken(body.get("actionTaken"));
+            }
+            return ResponseEntity.ok(excursionRepository.save(ex));
+        }).orElse(ResponseEntity.notFound().build());
     }
 }

@@ -10,17 +10,14 @@ function normalize(raw: any): Excursion {
     (unitId ? `Unit #${unitId}` : null);
 
   return {
-    id:        String(raw.id ?? ''),
+    id:         String(raw.id ?? ''),
     unitId,
     unitCode,
-    // Backend uses startTs/endTs (epoch seconds); also accept startedAt/endedAt variants.
-    startedAt: raw.startedAt ?? raw.started_at ?? raw.startTs ?? raw.start_ts ?? null,
-    endedAt:   raw.endedAt   ?? raw.ended_at   ?? raw.endTs   ?? raw.end_ts   ?? null,
-    maxTemp:   raw.maxTemp   ?? raw.max_temp   ?? null,
-    mkt:       raw.mkt ?? raw.meanKineticTemp ?? raw.mean_kinetic_temp ?? null,
-    // Backend sends lowercase status — normalise to uppercase for UI config lookups.
-    status:    ((raw.status ?? '') as string).toUpperCase() as 'OPEN' | 'ACK' | 'CLOSED',
-    lotIds:    raw.lotIds ?? raw.lot_ids ?? raw.lots ?? [],
+    startedAt:  raw.startedAt ?? raw.started_at ?? raw.startTs ?? raw.start_ts ?? null,
+    endedAt:    raw.endedAt   ?? raw.ended_at   ?? raw.endTs   ?? raw.end_ts   ?? null,
+    maxTemp:    raw.maxTemp   ?? raw.max_temp   ?? null,
+    status:     ((raw.status ?? '') as string).toUpperCase() as 'OPEN' | 'CLOSED' | 'ACKNOWLEDGED',
+    actionTaken: raw.actionTaken ?? raw.action_taken ?? null,
   };
 }
 
@@ -28,4 +25,9 @@ export async function fetchExcursions(): Promise<Excursion[]> {
   const { data } = await apiClient.get('/api/v1/excursions');
   const list: unknown[] = Array.isArray(data) ? data : (data?.content ?? []);
   return list.map(normalize);
+}
+
+export async function acknowledgeExcursion(id: string, actionTaken: string): Promise<Excursion> {
+  const { data } = await apiClient.post(`/api/v1/excursions/${id}/acknowledge`, { actionTaken });
+  return normalize(data);
 }

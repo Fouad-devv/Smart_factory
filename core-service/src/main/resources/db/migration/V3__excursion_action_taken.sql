@@ -1,0 +1,1 @@
+ALTER TABLE excursion ADD COLUMN IF NOT EXISTS action_taken TEXT;

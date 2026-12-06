@@ -46,6 +46,9 @@ public class Excursion {
     @Builder.Default
     private String status = "open";
 
+    @Column(name = "action_taken")
+    private String actionTaken;
+
     @Column(name = "odoo_excursion_id")
     private Integer odooExcursionId;
 }
