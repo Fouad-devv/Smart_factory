@@ -14,6 +14,8 @@ import AlertsPage from './pages/AlertsPage';
 import ExcursionsPage from './pages/ExcursionsPage';
 import ProfilePage from './pages/ProfilePage';
 import UnitsPage from './pages/UnitsPage';
+import AdminPage from './pages/AdminPage';
+import AuditPage from './pages/AuditPage';
 import { LayoutDashboard, Home, AlertTriangle } from 'lucide-react';
 
 const queryClient = new QueryClient({
@@ -109,6 +111,8 @@ export default function App() {
               <Route path="/alerts" element={<AppPage><AlertsPage /></AppPage>} />
               <Route path="/excursions" element={<AppPage><ExcursionsPage /></AppPage>} />
               <Route path="/profile" element={<AppPage><ProfilePage /></AppPage>} />
+              <Route path="/admin" element={<AppPage><AdminPage /></AppPage>} />
+              <Route path="/audit" element={<AppPage><AuditPage /></AppPage>} />
 
               {/* Quality removed — redirect to dashboard */}
               <Route path="/quality" element={<Navigate to="/dashboard" replace />} />

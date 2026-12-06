@@ -1,8 +1,10 @@
 package ma.ensa.coldchain.core.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import ma.ensa.coldchain.core.model.Excursion;
 import ma.ensa.coldchain.core.repository.ExcursionRepository;
+import ma.ensa.coldchain.core.service.AuditLogService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +26,7 @@ import java.util.Map;
 public class ExcursionController {
 
     private final ExcursionRepository excursionRepository;
+    private final AuditLogService     audit;
 
     /**
      * GET /api/v1/excursions — all excursions, paginated.
@@ -71,13 +74,18 @@ public class ExcursionController {
     @PostMapping("/{id}/acknowledge")
     public ResponseEntity<Excursion> acknowledgeExcursion(
             @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body) {
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request) {
         return excursionRepository.findById(id).map(ex -> {
             ex.setStatus("acknowledged");
             if (body != null && body.containsKey("actionTaken")) {
                 ex.setActionTaken(body.get("actionTaken"));
             }
-            return ResponseEntity.ok(excursionRepository.save(ex));
+            Excursion saved = excursionRepository.save(ex);
+            audit.log("EXCURSION_ACKNOWLEDGED", "EXCURSION", String.valueOf(id),
+                audit.extractUsername(request),
+                "Unit id=" + ex.getUnitId() + " maxTemp=" + ex.getMaxTemp());
+            return ResponseEntity.ok(saved);
         }).orElse(ResponseEntity.notFound().build());
     }
 }

@@ -203,6 +203,16 @@ services:
       AI_HOST: ai
       AI_PORT: 8000
       SERVER_PORT: 8081
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://keycloak:8180}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-coldchain}
+      KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-smartFactory1234!}
+      SMTP_HOST: smtp.gmail.com
+      SMTP_PORT: 587
+      SMTP_USER: gadgetsh99@gmail.com
+      SMTP_PASSWORD: fhqdscxixqhglbyr
+      MAIL_FROM: gadgetsh99@gmail.com
+      APP_URL: http://${HOST_IP:-localhost}:5173
     ports:
       - "8081:8081"
     networks:

@@ -19,6 +19,8 @@ import {
   Moon,
   Monitor,
   ChevronDown,
+  Users,
+  ClipboardList,
 } from 'lucide-react';
 import { useKeycloak } from '../../auth/KeycloakContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -41,12 +43,19 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Profile', icon: User, path: '/profile' },
 ];
 
+const ADMIN_NAV_ITEMS: NavItem[] = [
+  { label: 'Administration', icon: Users, path: '/admin' },
+  { label: 'Audit Log', icon: ClipboardList, path: '/audit' },
+];
+
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/units': 'Units',
   '/alerts': 'Alerts',
   '/excursions': 'Excursions',
   '/profile': 'Profile',
+  '/admin': 'Administration',
+  '/audit': 'Audit Log',
 };
 
 interface AppShellProps {
@@ -247,6 +256,7 @@ export default function AppShell({ children }: AppShellProps) {
   const displayName = userDisplayName(user);
   const initials = userInitials(displayName);
   const avatarGradient = avatarColor(displayName);
+  const isAdmin = user?.roles.includes('ADMIN') ?? false;
 
   const topPageTitle =
     PAGE_TITLES[location.pathname] ??
@@ -331,6 +341,43 @@ export default function AppShell({ children }: AppShellProps) {
             </Link>
           );
         })}
+
+        {isAdmin && (
+          <>
+            <div className={cn('px-3 pt-4 pb-1', collapsed && 'hidden')}>
+              <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-600 uppercase tracking-widest">
+                Admin
+              </p>
+            </div>
+            {ADMIN_NAV_ITEMS.map(item => {
+              const active = isActive(item.path);
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  title={collapsed ? item.label : undefined}
+                  className={cn(
+                    'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-150 group',
+                    active
+                      ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-500/20'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5',
+                    collapsed ? 'justify-center' : ''
+                  )}
+                >
+                  <item.icon
+                    className={cn(
+                      'w-5 h-5 shrink-0',
+                      active
+                        ? 'text-white'
+                        : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white'
+                    )}
+                  />
+                  {!collapsed && <span className="text-sm font-medium truncate">{item.label}</span>}
+                </Link>
+              );
+            })}
+          </>
+        )}
       </nav>
 
       {/* User footer */}

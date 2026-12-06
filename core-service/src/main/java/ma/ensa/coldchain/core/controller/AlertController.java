@@ -1,10 +1,12 @@
 package ma.ensa.coldchain.core.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import ma.ensa.coldchain.core.model.Alert;
 import ma.ensa.coldchain.core.model.PushToken;
 import ma.ensa.coldchain.core.repository.AlertRepository;
 import ma.ensa.coldchain.core.repository.PushTokenRepository;
+import ma.ensa.coldchain.core.service.AuditLogService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,8 +25,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AlertController {
 
-    private final AlertRepository alertRepository;
+    private final AlertRepository     alertRepository;
     private final PushTokenRepository pushTokenRepository;
+    private final AuditLogService     audit;
 
     @GetMapping
     public ResponseEntity<List<Alert>> listAlerts(
@@ -43,13 +46,18 @@ public class AlertController {
     @PostMapping("/{id}/acknowledge")
     public ResponseEntity<Alert> acknowledgeAlert(
             @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body) {
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request) {
         return alertRepository.findById(id).map(alert -> {
             alert.setAcknowledged(true);
             if (body != null && body.containsKey("actionTaken")) {
                 alert.setActionTaken(body.get("actionTaken"));
             }
-            return ResponseEntity.ok(alertRepository.save(alert));
+            Alert saved = alertRepository.save(alert);
+            audit.log("ALERT_ACKNOWLEDGED", "ALERT", String.valueOf(id),
+                audit.extractUsername(request),
+                "Unit: " + alert.getUnitCode() + " — " + alert.getMessage());
+            return ResponseEntity.ok(saved);
         }).orElse(ResponseEntity.notFound().build());
     }
 
