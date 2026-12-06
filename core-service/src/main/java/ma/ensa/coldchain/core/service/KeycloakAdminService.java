@@ -8,7 +8,9 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
 import java.util.*;
@@ -93,17 +95,31 @@ public class KeycloakAdminService {
         payload.put("enabled", true);
         payload.put("requiredActions", List.of("UPDATE_PASSWORD"));
 
-        ResponseEntity<Void> resp = rest.exchange(
-            usersUrl(), HttpMethod.POST,
-            new HttpEntity<>(payload, authHeaders()), Void.class);
+        try {
+            ResponseEntity<Void> resp = rest.exchange(
+                usersUrl(), HttpMethod.POST,
+                new HttpEntity<>(payload, authHeaders()), Void.class);
 
-        String location = resp.getHeaders().getFirst("Location");
-        if (location == null) throw new RuntimeException("User created but no Location header returned");
-        String userId = location.substring(location.lastIndexOf('/') + 1);
+            String location = resp.getHeaders().getFirst("Location");
+            if (location == null) throw new RuntimeException("User created but no Location header returned");
+            String userId = location.substring(location.lastIndexOf('/') + 1);
 
-        setPassword(userId, generateTempPassword(), true);
-        assignRole(userId, role);
-        return userId;
+            assignRole(userId, role);
+            return userId;
+        } catch (HttpClientErrorException e) {
+            String msg = extractKeycloakError(e);
+            throw new ResponseStatusException(e.getStatusCode(), msg);
+        }
+    }
+
+    private String extractKeycloakError(HttpClientErrorException e) {
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> body = mapper.readValue(e.getResponseBodyAsString(), Map.class);
+            Object errMsg = body.get("errorMessage");
+            if (errMsg != null) return errMsg.toString();
+        } catch (Exception ignored) {}
+        return e.getMessage();
     }
 
     public void updateKeycloakUser(String userId, String email,

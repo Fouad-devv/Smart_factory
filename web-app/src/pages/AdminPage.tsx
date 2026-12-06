@@ -57,7 +57,13 @@ function AddUserModal({ onClose, onSuccess }: AddModalProps) {
       onSuccess();
       onClose();
     },
-    onError: () => toast.error('Failed to create user'),
+    onError: (err: any) => {
+      const msg = err?.response?.data?.message
+        ?? err?.response?.data?.detail
+        ?? err?.response?.data
+        ?? 'Failed to create user';
+      toast.error(typeof msg === 'string' ? msg : 'Failed to create user');
+    },
   });
 
   const field = (key: keyof typeof form) => ({

@@ -1,20 +1,31 @@
 package ma.ensa.coldchain.core.service;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
-import jakarta.mail.internet.MimeMessage;
+import java.util.List;
+import java.util.Map;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private final RestTemplate restTemplate;
+
+    public EmailService() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5_000);
+        factory.setReadTimeout(5_000);
+        this.restTemplate = new RestTemplate(factory);
+    }
+
+    @Value("${brevo.api-key}")
+    private String brevoApiKey;
 
     @Value("${mail.from}")
     private String from;
@@ -22,15 +33,29 @@ public class EmailService {
     @Value("${mail.app-url}")
     private String appUrl;
 
+    @Async
     public void sendUserInvitation(String toEmail, String firstName, String username, String tempPassword) {
         try {
-            MimeMessage msg = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
-            helper.setFrom(from);
-            helper.setTo(toEmail);
-            helper.setSubject("Your SmartFactory Cold Chain Account");
-            helper.setText(buildInvitationHtml(firstName, username, tempPassword), true);
-            mailSender.send(msg);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("api-key", brevoApiKey);
+
+            Map<String, Object> body = Map.of(
+                "sender",      Map.of("name", "SmartFactory Cold Chain", "email", from),
+                "to",          List.of(Map.of("email", toEmail, "name", firstName)),
+                "subject",     "Your SmartFactory Cold Chain Account",
+                "htmlContent", buildInvitationHtml(firstName, username, tempPassword)
+            );
+
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
+            ResponseEntity<String> response = restTemplate.postForEntity(
+                "https://api.brevo.com/v3/smtp/email", request, String.class);
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                log.info("Invitation email sent to {}", toEmail);
+            } else {
+                log.error("Brevo returned {} for {}", response.getStatusCode(), toEmail);
+            }
         } catch (Exception e) {
             log.error("Failed to send invitation email to {}: {}", toEmail, e.getMessage());
         }
