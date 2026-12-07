@@ -17,7 +17,7 @@ Core     Odoo Sync :8082
 Service   │
 :8081     └── Odoo :8069 (ERP)
    │
-   ├── PostgreSQL / TimescaleDB :5432
+   ├── PostgreSQL / TimescaleDB :5432 (host :5433)
    ├── MQTT ◄── Simulator (sensor data)
    ├── WebSocket (STOMP real-time alerts)
    └── AI Service :8000 (predictions)
@@ -33,7 +33,7 @@ Service   │
 | **AI Service** | FastAPI / Python 3.11 | 8000 | LightGBM predictor, Isolation Forest |
 | **Simulator** | FastAPI / Python 3.11 | 8001 | Physics-based MQTT sensor simulator |
 | **Keycloak** | Keycloak 24 | 8180 | Identity & access management |
-| **PostgreSQL** | TimescaleDB 16 | 5432 | Time-series sensor storage |
+| **PostgreSQL** | TimescaleDB 16 | 5433 (host), 5432 (container) | Time-series sensor storage |
 | **Redis** | Redis 7 | — | Rate limiting store |
 | **Mosquitto** | Eclipse Mosquitto 2 | 1883 | MQTT broker |
 | **Odoo** | Odoo 17 Community | 8069 | ERP (lots, quality decisions) |
