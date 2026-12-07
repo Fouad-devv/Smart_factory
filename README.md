@@ -132,7 +132,7 @@ npm install
 npx expo start --clear
 ```
 
-Scan the QR code with Expo Go. Login with the default credentials (see Keycloak setup below).
+Scan the QR code with Expo Go. For an existing Keycloak realm, add `http://<HOST_IP>:8081/expo-return.html` to the valid redirect URIs for the `mobile-app` client. Update that URI when the LAN address or Expo port changes. Login with the default credentials (see Keycloak setup below).
 
 ---
 

@@ -37,6 +37,7 @@
       "protocol": "openid-connect",
       "redirectUris": [
         "exp://*",
+        "http://${KC_HOSTNAME}:8081/expo-return.html",
         "coldchain://*",
         "https://auth.expo.io/@*/coldchain-mobile"
       ],

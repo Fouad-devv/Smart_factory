@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Revenir à Cold Chain</title>
+  <style>
+    body { font: 1.1rem/1.5 system-ui, sans-serif; max-width: 28rem; margin: 12vh auto; padding: 1.5rem; }
+    a { display: inline-block; padding: .8rem 1.2rem; border-radius: .5rem; background: #1a56db; color: white; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Revenir à Cold Chain</h1>
+  <p id="message">Pour vous connecter, ouvrez Cold Chain dans Expo Go.</p>
+  <a id="open" hidden>Ouvrir dans Expo Go</a>
+  <script>
+    const result = new URLSearchParams(location.hash.slice(1));
+    if (result.get('state') && (result.has('code') || result.has('error'))) {
+      const scheme = location.protocol === 'https:' ? 'exps:' : 'exp:';
+      const callback = new URL(scheme + '//' + location.host + '/--/auth');
+      for (const key of ['state', 'code', 'error', 'error_description']) {
+        if (result.has(key)) callback.searchParams.set(key, result.get(key));
+      }
+      history.replaceState(null, '', location.pathname);
+      document.getElementById('message').textContent =
+        'Si l’application ne s’ouvre pas automatiquement, touchez le bouton ci-dessous.';
+      const link = document.getElementById('open');
+      link.href = callback.href;
+      link.hidden = false;
+      location.assign(link.href);
+    }
+  </script>
+</body>
+</html>
