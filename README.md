@@ -163,11 +163,19 @@ curl -fsS -X POST http://localhost:8001/scenarios \
 
 The regular simulator uses wall-clock time. Restore cooling early with `DELETE /scenarios/T-03` after the excursion opens. The assigned driver can acknowledge the alert. The quality manager can scan `L-2045` to review and release or reject it after Odoo processes the exposure. Remote push on a phone requires a notification-enabled Expo development build, the project's EAS push credentials and a registered device token.
 
-This workflow covers one monitored lot and sensor on the truck. Core snapshots the cargo at the first out-of-range sample and retains it through an ERP outage. On closure, a durable job calculates shelf-life loss and records the excursion, stock transfer and maintenance request together in one Odoo transaction. Replaying the job uses the original excursion reference.
+The T-03 reference scenario exercises one monitored lot and sensor on the truck. Core snapshots the cargo at the first out-of-range sample and retains it through an ERP outage. On closure, a durable job calculates shelf-life loss and records the excursion, stock transfer and maintenance request together in one Odoo transaction. Replaying the job uses the original excursion reference.
+
+## Multi-lot loads on T-03
+
+Core snapshots the cargo at the first breach. It measures continuous time outside each product’s limits separately for every valid probe. The truck opens one excursion when a probe qualifies for any lot. Every lot that qualifies during the episode stays linked to that excursion, including after a restart. The common product range is the intersection of the loaded profiles. If the profiles have no common range, each lot still uses its own limits and tolerance.
+
+On recovery, Odoo Sync estimates shelf-life loss using each affected product’s Q10 and the unit’s temperature history for the incident. Odoo links the affected lots to one excursion and moves their quantities to quarantine in one transaction. The excursion summary shows the largest individual loss. The lot history and release decision use the lot-specific loss. Existing Odoo databases should upgrade the `cold_chain` module to install the lot-specific loss field.
+
+Run `python3 scripts/t03/acceptance.py --multi-lot` from the repository root. The isolated test carries 12 units of lot A (2–8 °C) and seven of lot B (2–12 °C), both with a 15-minute tolerance. It holds T-03 at 9 °C for 16 simulated minutes, restores it to 6 °C and checks Odoo inventory and move identities before and after outbox replay.
 
 ## CF-A sensor reliability
 
-CF-A and CF-B each have two simulated probes. CF-A uses `SEN-100` and `SEN-CF-A-2`. Both vaccine rooms default to 2–8 °C with a 15-minute tolerance. A synchronized single-lot Odoo profile takes precedence. Existing sensor and room IDs retain their historical readings.
+CF-A and CF-B each have two simulated probes. CF-A uses `SEN-100` and `SEN-CF-A-2`. Both vaccine rooms default to 2–8 °C with a 15-minute tolerance. Each synchronized Odoo lot uses its own product profile. Existing sensor and room IDs retain their historical readings.
 
 Core adds the configured offset to each temperature before storage and threshold evaluation. Administrators can set an offset with `PUT /api/v1/admin/sensors/{sensorCode}/calibration` and a JSON body such as `{"offsetC":1.0}`. Changes apply to future observations. The unit sensor endpoint exposes calibration, health, and last accepted temperature for each probe.
 

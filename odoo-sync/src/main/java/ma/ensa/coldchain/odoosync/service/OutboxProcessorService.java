@@ -62,6 +62,26 @@ public class OutboxProcessorService {
         }
     }
 
+    private void estimateLotImpacts(Map<String, Object> payload) {
+        Map<String, Double> lostByLot = new java.util.HashMap<>();
+        JsonNode cargo = mapper.valueToTree(payload.get("cargo"));
+        for (var item : cargo) {
+            String lot = item.get("lot_id").asText();
+            if (lostByLot.containsKey(lot)) continue;
+            JsonNode estimate = http.postForObject(aiUrl + "/estimate/shelflife", Map.of(
+                    "product_id", item.get("product_id").asText(),
+                    "q10_factor", item.get("q10").asDouble(),
+                    "nominal_temp", (item.get("min_temp").asDouble() + item.get("max_temp").asDouble()) / 2,
+                    "nominal_shelf_life_days", 1,
+                    "temperature_history", payload.get("history")), JsonNode.class);
+            payload.put("mkt", estimate.get("mkt_celsius").asDouble());
+            lostByLot.put(lot, estimate.get("shelf_life_lost_days").asDouble() * 24);
+        }
+        payload.put("lot_loss_hours", lostByLot);
+        payload.put("lost_hours", java.util.Collections.max(lostByLot.values()));
+        payload.remove("history");
+    }
+
     private void process(PendingOdooAction action) {
         action.setStatus(Status.PROCESSING);
         action.setAttempts(action.getAttempts() + 1);
@@ -74,17 +94,7 @@ public class OutboxProcessorService {
             switch (action.getType()) {
                 case "PREVENTIVE_MAINTENANCE" -> odooSyncService.applyPreventiveMaintenance(payload);
                 case "SHIPMENT_EXPOSURE" -> {
-                    var cargo = mapper.valueToTree(payload.get("cargo")).get(0);
-                    JsonNode estimate = http.postForObject(aiUrl + "/estimate/shelflife", Map.of(
-                            "product_id", cargo.get("product_id").asText(),
-                            "q10_factor", cargo.get("q10").asDouble(),
-                            "nominal_temp", (cargo.get("min_temp").asDouble() + cargo.get("max_temp").asDouble()) / 2,
-                            // Only lost life is used; it is independent of the nominal shelf life.
-                            "nominal_shelf_life_days", 1,
-                            "temperature_history", payload.get("history")), JsonNode.class);
-                    payload.put("mkt", estimate.get("mkt_celsius").asDouble());
-                    payload.put("lost_hours", estimate.get("shelf_life_lost_days").asDouble() * 24);
-                    payload.remove("history");
+                    estimateLotImpacts(payload);
                     int odooId = odooSyncService.applyShipmentExposure(payload);
                     repo.linkExcursion(((Number) payload.get("excursion_id")).longValue(), odooId);
                 }

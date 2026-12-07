@@ -164,15 +164,18 @@ def verify():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--prepared-project', help='Dedicated existing T-03 test stack')
-    parser.add_argument('--with-cfa', action='store_true', help='Also exercise the two-probe CF-A reliability scenario')
-    parser.add_argument('--rec09', action='store_true', help='Run the REC-09 compressor degradation scenario on fresh T-03 stock')
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument('--multi-lot', action='store_true', help='Run the T-03 selective quarantine and replay scenario')
+    scenario.add_argument('--with-cfa', action='store_true', help='Also exercise the two-probe CF-A reliability scenario')
+    scenario.add_argument('--rec09', action='store_true', help='Run the REC-09 compressor degradation scenario on fresh T-03 stock')
     args = parser.parse_args()
-    if args.rec09 and args.with_cfa:
-        parser.error('Run REC-09 on a separate fresh test stack from T-03 and CF-A')
     PROJECT = args.prepared_project or 't03check' + secrets.token_hex(4)
     if not re.fullmatch(r't03check[a-z0-9]+', PROJECT):
         parser.error('Use a dedicated t03check project')
     def verify_requested():
+        if args.multi_lot:
+            from multi_lot_acceptance import verify_multi_lot
+            return verify_multi_lot(compose, sql, until, origin, api, login)
         if args.rec09:
             from rec09_acceptance import verify_rec09
             return verify_rec09(compose, sql, until, origin, api, login)

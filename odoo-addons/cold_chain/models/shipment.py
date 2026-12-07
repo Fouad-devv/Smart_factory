@@ -6,6 +6,7 @@ class ShipmentExcursion(models.Model):
     _inherit = 'cold.excursion'
 
     monitoring_ref = fields.Char(index=True, copy=False)
+    lot_loss_hours = fields.Json(copy=False, help='Shelf-life loss in hours per affected lot.')
     _sql_constraints = [
         ('monitoring_ref_unique', 'unique(monitoring_ref)', 'This exposure was already recorded.'),
     ]
@@ -44,6 +45,7 @@ class ShipmentExcursion(models.Model):
         exposure = self.create({
             'monitoring_ref': ref, 'unit_code': event['unit_code'], 'state': 'closed',
             'start': event['start'], 'end': event['end'], 'max_temp': event['max_temp'],
+            'lot_loss_hours': event.get('lot_loss_hours', {}),
             'mkt': event['mkt'], 'shelf_life_lost_h': event['lost_hours'],
             'lot_ids': [Command.set([item['lot_id'] for item in event['cargo']])],
         })

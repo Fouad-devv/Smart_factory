@@ -92,9 +92,10 @@ public class AiClientService {
                 ));
                 request.put("setpoint", unit.getTargetTemp());
                 var cargo = shipments.cargo(unit.getId());
-                if (cargo.size() == 1) {
-                    request.put("min_temp", cargo.get(0).get("min_temp").asDouble());
-                    request.put("max_temp", cargo.get(0).get("max_temp").asDouble());
+                var range = CargoRange.of(cargo);
+                if (!cargo.isEmpty() && range.low() < range.high()) {
+                    request.put("min_temp", range.low());
+                    request.put("max_temp", range.high());
                 }
 
                 @SuppressWarnings("rawtypes")

@@ -48,11 +48,15 @@ class StockLot(models.Model):
         for rec in self:
             rec.excursion_count = len(rec.excursion_ids)
 
-    @api.depends('excursion_ids.shelf_life_lost_h')
+    def _lost_hours(self, excursion):
+        # Excursions recorded before lot-specific estimates retain their original value.
+        return (excursion.lot_loss_hours or {}).get(str(self.id), excursion.shelf_life_lost_h)
+
+    @api.depends('excursion_ids.shelf_life_lost_h', 'excursion_ids.lot_loss_hours')
     def _compute_shelf_life_lost(self):
         for rec in self:
             rec.total_shelf_life_lost_h = sum(
-                e.shelf_life_lost_h for e in rec.excursion_ids
+                rec._lost_hours(e) for e in rec.excursion_ids
             )
 
     def action_view_excursions(self):
@@ -93,7 +97,7 @@ class StockLot(models.Model):
                     self.env['cold.excursion']._move_lot(
                         lot, quant.quantity, quarantine, warehouse.lot_stock_id, exposures[0].name + ' release')
             if decision == 'released' and lot.expiration_date:
-                lot.expiration_date -= timedelta(hours=exposures[0].shelf_life_lost_h)
+                lot.expiration_date -= timedelta(hours=lot._lost_hours(exposures[0]))
         return super().write(values)
 
     def action_release(self):

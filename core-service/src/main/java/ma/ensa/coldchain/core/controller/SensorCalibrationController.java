@@ -29,7 +29,7 @@ public class SensorCalibrationController {
         // Old measurements keep the calibration that was applied at acquisition time.
         int rows = db.update("""
             UPDATE sensor SET health='UNKNOWN',calibration_offset=?,candidate_temp=NULL,accepted_at=NULL,
-            last_temp=NULL,last_humidity=NULL,outside_since=NULL,outside_min=NULL,outside_max=NULL
+            last_temp=NULL,last_humidity=NULL,lot_breach_starts='{}',outside_since=NULL,outside_min=NULL,outside_max=NULL
             WHERE sensor_code=? AND calibration_offset IS DISTINCT FROM ?
             """, offset, code, offset);
         if (rows > 0) {

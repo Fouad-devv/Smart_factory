@@ -72,10 +72,10 @@ public class ShipmentMonitor {
         double low = unit.getProfileMin() == null ? target - 2 : unit.getProfileMin();
         double high = unit.getProfileMax() == null ? target + 2 : unit.getProfileMax();
         int tolerance = unit.getToleranceMinutes();
-        if (cargo.size() == 1) {
-            low = cargo.get(0).get("min_temp").asDouble();
-            high = cargo.get(0).get("max_temp").asDouble();
-            tolerance = cargo.get(0).get("tolerance").asInt();
+        if (!cargo.isEmpty()) {
+            var range = CargoRange.of(cargo);
+            low = range.low();
+            high = range.high();
         }
 
         var probes = sensors.findByUnit_Id(id);
@@ -112,7 +112,7 @@ public class ShipmentMonitor {
         Long active = (Long) row.get("excursion_id");
         var outside = valid.stream().filter(p -> p.getOutsideSince() != null).toList();
         if (outside.isEmpty()) {
-            if (active != null) close(id, active, time, cargo.size() == 1);
+            if (active != null) close(id, active, time);
             if (row.get("outside_since") != null || active != null) {
                 db.update("""
                     UPDATE shipment_monitor SET exposure_cargo=NULL,outside_since=NULL,peak=NULL,trough=NULL,
@@ -131,24 +131,57 @@ public class ShipmentMonitor {
             peak=?,trough=?,compressor_fault=compressor_fault OR ? WHERE unit_id=?
             """, Timestamp.from(since), peak, trough, compressorFault && sample != null, id);
 
-        // Only the offending probe's own accepted observations can satisfy its timer.
-        final Duration dwell = Duration.ofMinutes(tolerance);
-        var qualified = outside.stream().filter(p -> !p.getAcceptedAt().isBefore(p.getOutsideSince().plus(dwell)))
-                .min(Comparator.comparing(Sensor::getOutsideSince));
-        if (active == null && qualified.isPresent()) {
-            Sensor trigger = qualified.get();
-            var exc = excursions.save(Excursion.builder().unitId(id).status("open").startTs(trigger.getOutsideSince())
+        // Qualify using this probe's accepted timestamp, never a peer's clock or another lot's timer.
+        var qualified = sample != null && valid.contains(sample) && sample.getOutsideSince() != null
+                ? qualifiedLots(sample, cargo, tolerance) : List.<Qualification>of();
+        var first = qualified.stream().map(Qualification::since).min(Comparator.naturalOrder());
+        if (active == null && first.isPresent()) {
+            var exc = excursions.save(Excursion.builder().unitId(id).status("open").startTs(first.get())
                     .maxTemp(peak).minTemp(trough).build());
             active = exc.getId();
             db.update("UPDATE shipment_monitor SET excursion_id=? WHERE unit_id=?", active, id);
-            alert(unit, "TEMPERATURE_EXCURSION", "Temperature outside limits on " + trigger.getSensorCode(),
-                    now, active, trigger.getId());
+            alert(unit, "TEMPERATURE_EXCURSION", "Temperature outside limits on " + sample.getSensorCode(),
+                    now, active, sample.getId());
         }
         if (active != null) {
-            db.update("UPDATE excursion SET max_temp=greatest(max_temp,?),min_temp=least(min_temp,?) WHERE id=?",
-                    peak, trough, active);
+            for (var lot : qualified) {
+                if (lot.id() != null) db.update("""
+                    INSERT INTO excursion_lot(excursion_id,lot_id) VALUES(?,?) ON CONFLICT DO NOTHING
+                    """, active, lot.id());
+            }
+            db.update("""
+                UPDATE excursion SET max_temp=greatest(max_temp,?),min_temp=least(min_temp,?),
+                start_ts=least(start_ts,?) WHERE id=?
+                """, peak, trough, first.map(Timestamp::from).orElse(null), active);
         }
         status(unit, active == null ? "AT_RISK" : "EXCURSION");
+    }
+
+    private record Qualification(Long id, Instant since) {}
+
+    private List<Qualification> qualifiedLots(Sensor sensor, JsonNode cargo, int defaultTolerance) {
+        Instant time = sensor.getAcceptedAt();
+        if (cargo.isEmpty()) {
+            Instant start = sensor.getOutsideSince();
+            return time.isBefore(start.plus(Duration.ofMinutes(defaultTolerance)))
+                    ? List.of() : List.of(new Qualification(null, start));
+        }
+        var qualified = new java.util.ArrayList<Qualification>();
+        for (var item : cargo) {
+            String key = item.get("lot_id").asText();
+            double temp = sensor.getLastTemp();
+            if (temp >= item.get("min_temp").asDouble() && temp <= item.get("max_temp").asDouble()) {
+                sensor.getLotBreachStarts().remove(key);
+                continue;
+            }
+            // The single-lot timer also preserves episodes started before the V8 migration.
+            Instant since = cargo.size() == 1 ? sensor.getOutsideSince() : Instant.parse(
+                    sensor.getLotBreachStarts().computeIfAbsent(key, ignored -> time.toString()));
+            if (!time.isBefore(since.plus(Duration.ofMinutes(item.get("tolerance").asInt())))) {
+                qualified.add(new Qualification(item.get("lot_id").asLong(), since));
+            }
+        }
+        return qualified;
     }
 
     private void trackBreach(Sensor probe, double low, double high) {
@@ -165,16 +198,15 @@ public class ShipmentMonitor {
         }
     }
 
-    private void close(long unitId, long excursionId, Timestamp end, boolean hasCargo) {
+    private void close(long unitId, long excursionId, Timestamp end) {
         db.update("""
             UPDATE excursion SET status='closed',end_ts=?,duration_min=floor(extract(epoch FROM
             (CAST(? AS timestamptz)-start_ts))/60)::int WHERE id=?
             """, end, end, excursionId);
-        if (!hasCargo) return;
         db.update("""
             INSERT INTO pending_odoo_action(action_type,status,payload)
             SELECT 'SHIPMENT_EXPOSURE','PENDING',jsonb_build_object(
-                'excursion_id',e.id,'unit_code',u.unit_code,'cargo',m.exposure_cargo,
+                'excursion_id',e.id,'unit_code',u.unit_code,'cargo',affected.cargo,
                 'start',to_char(e.start_ts AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
                 'end',to_char(e.end_ts AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
                 'max_temp',e.max_temp,'compressor_fault',m.compressor_fault,
@@ -184,7 +216,11 @@ public class ShipmentMonitor {
                           FROM unit_sample WHERE unit_id=? AND ts BETWEEN e.start_ts AND e.end_ts) samples
                     WHERE next_ts>ts))
             FROM excursion e JOIN cold_unit u ON u.id=e.unit_id
-            JOIN shipment_monitor m ON m.unit_id=u.id WHERE e.id=?
+            JOIN shipment_monitor m ON m.unit_id=u.id
+            CROSS JOIN LATERAL (
+                SELECT jsonb_agg(item) AS cargo FROM jsonb_array_elements(m.exposure_cargo) item
+                JOIN excursion_lot l ON l.excursion_id=e.id AND l.lot_id=(item->>'lot_id')::bigint
+            ) affected WHERE e.id=? AND affected.cargo IS NOT NULL
             """, unitId, excursionId);
     }
 
@@ -196,7 +232,7 @@ public class ShipmentMonitor {
     public void warn(ColdUnit unit, Instant sample, String eta) {
         int changed = db.update("""
             UPDATE shipment_monitor SET predictive_alert=true WHERE unit_id=? AND NOT predictive_alert
-            AND outside_since IS NULL AND last_ts>=? AND jsonb_array_length(cargo)=1
+            AND outside_since IS NULL AND last_ts>=? AND jsonb_array_length(cargo)>0
             """, unit.getId(), Timestamp.from(sample));
         if (changed == 1) alert(unit, "PREDICTIVE", "Predicted threshold crossing at " + eta, sample, null, null);
     }

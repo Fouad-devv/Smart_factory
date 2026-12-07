@@ -1,6 +1,7 @@
 package ma.ensa.coldchain.core.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
+import ma.ensa.coldchain.core.service.CargoRange;
 import lombok.RequiredArgsConstructor;
 import ma.ensa.coldchain.core.config.DriverAccess;
 import ma.ensa.coldchain.core.model.ColdUnit;
@@ -39,9 +40,10 @@ public class UnitController {
         var cargo = shipments.cargo(unit.getId());
         unit.setMinTemp(unit.getProfileMin());
         unit.setMaxTemp(unit.getProfileMax());
-        if (cargo.size() == 1) {
-            unit.setMinTemp(cargo.get(0).get("min_temp").asDouble());
-            unit.setMaxTemp(cargo.get(0).get("max_temp").asDouble());
+        if (!cargo.isEmpty()) {
+            var range = CargoRange.of(cargo);
+            unit.setMinTemp(range.low());
+            unit.setMaxTemp(range.high());
         }
         return unit;
     }

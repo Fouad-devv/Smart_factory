@@ -50,7 +50,13 @@ public class Sensor {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Double outsideMax;
 
+    @Builder.Default
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    private java.util.Map<String, String> lotBreachStarts = new java.util.HashMap<>();
+
     public void clearBreach() {
+        lotBreachStarts.clear();
         outsideSince = null;
         outsideMin = null;
         outsideMax = null;
