@@ -1,6 +1,6 @@
 {
     'name': 'Cold Chain Monitoring',
-    'version': '17.0.1.2.0',
+    'version': '17.0.1.3.0',
     'summary': 'Extend Odoo for cold chain supervision — excursions, quarantine, MKT',
     'description': """
 Cold Chain Monitoring — Odoo Extension
@@ -25,8 +25,8 @@ to support the Cold Chain Monitoring microservices platform:
         'product',
     ],
     'data': [
-        'security/ir.model.access.csv',
         'security/security.xml',
+        'security/ir.model.access.csv',
         'data/stock_location_data.xml',
         'views/product_template_views.xml',
         'views/cold_excursion_views.xml',

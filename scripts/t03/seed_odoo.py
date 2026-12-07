@@ -5,11 +5,12 @@ from datetime import datetime, timedelta
 login = os.environ["ODOO_TECH_USER"]
 user = env["res.users"].search([("login", "=", login)], limit=1)
 if not user:
-    env["res.users"].with_context(no_reset_password=True).create({
+    user = env["res.users"].with_context(no_reset_password=True).create({
         "name": "Cold chain integration", "login": login, "password": os.environ["ODOO_TECH_PASSWORD"],
         "groups_id": [(6, 0, [env.ref(x).id for x in (
             "base.group_user", "stock.group_stock_manager", "maintenance.group_equipment_manager")])],
     })
+user.write({"groups_id": [(4, env.ref("cold_chain.group_quality_relay").id)]})
 
 location = env["stock.location"].search([("cold_unit_code", "=", "T-03")], limit=1)
 if not location:

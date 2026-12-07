@@ -77,11 +77,14 @@ function AuthStack() {
 }
 
 function AppStack() {
+  const { user } = useAuth();
   return (
     <Stack.Navigator>
       <Stack.Screen name="Main"            component={MainTabs}            options={{ headerShown: false }} />
       <Stack.Screen name="UnitDetail"      component={UnitDetailScreen}    options={{ title: 'Unit Detail',     ...HEADER }} />
-      <Stack.Screen name="QualityDecision" component={QualityDecisionScreen} options={{ title: 'Quality Decision', ...HEADER }} />
+      {user?.roles.includes('QUALITY_MANAGER') && (
+        <Stack.Screen name="QualityDecision" component={QualityDecisionScreen} options={{ title: 'Quality Decision', ...HEADER }} />
+      )}
     </Stack.Navigator>
   );
 }

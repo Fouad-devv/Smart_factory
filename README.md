@@ -165,6 +165,16 @@ The regular simulator uses wall-clock time. Restore cooling early with `DELETE /
 
 The T-03 reference scenario exercises one monitored lot and sensor on the truck. Core snapshots the cargo at the first out-of-range sample and retains it through an ERP outage. On closure, a durable job calculates shelf-life loss and records the excursion, stock transfer and maintenance request together in one Odoo transaction. Replaying the job uses the original excursion reference.
 
+## Quality decisions and reviewer history
+
+In Odoo, assign **Cold Chain Quality Manager** to the people authorized to release or reject quarantined lots. The buttons on the lot form open a confirmation dialog with a required reason. On mobile, grant the Keycloak realm role `QUALITY_MANAGER`. The gateway and Odoo Sync enforce this role. Odoo Sync obtains the reviewer name and subject from the signed token.
+
+Open **Inventory → Lots/Serial Numbers → Quality Decision History** on the lot form to see the decision, reviewer, UTC timestamp (displayed in the user's timezone), source and reason. The stock transfer or scrap, expiry adjustment and read-only history entry commit together. A repeat submission of the same outcome, reviewer and reason leaves the original decision intact. Previously decided lots retain their existing status and comments. New history starts after the module upgrade.
+
+Upgrade the installed `cold_chain` module and assign **Cold Chain Quality API Relay** only to the Odoo Sync service account. The T-03 provisioning script grants it to the configured service account. Legacy queued quality decisions without an authenticated reviewer require resubmission by a quality manager.
+
+Run `python3 scripts/t03/acceptance.py --quality-decisions` from the repository root for the T-03 regression and the mobile API and Odoo form decision tests.
+
 ## Multi-lot loads on T-03
 
 Core snapshots the cargo at the first breach. It measures continuous time outside each product’s limits separately for every valid probe. The truck opens one excursion when a probe qualifies for any lot. Every lot that qualifies during the episode stays linked to that excursion, including after a restart. The common product range is the intersection of the loaded profiles. If the profiles have no common range, each lot still uses its own limits and tolerance.

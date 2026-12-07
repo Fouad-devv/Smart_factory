@@ -18,7 +18,13 @@ print(f'PASS lot {lot.name}, 12 units in quarantine, MKT {exc.mkt:.2f} °C, '
 
 # Exercise the alternative quality disposition in a separate ERP transaction.
 # Roll it back so the HTTP test can subsequently verify release through the gateway.
-lot.action_reject()
+reviewer = env['res.users'].with_context(no_reset_password=True).create({
+    'name': 'Disposition regression reviewer', 'login': 'disposition-regression-reviewer',
+    'groups_id': [(6, 0, [env.ref('base.group_user').id, env.ref('cold_chain.group_quality_manager').id])],
+})
+form = lot.with_user(reviewer).action_reject()
+env['cold.quality.decision.wizard'].with_user(reviewer).with_context(form['context']).create(
+    {'reason': 'Rejected after exposure review'}).action_confirm()
 assert lot.quality_status == 'rejected'
 scrap = env['stock.scrap'].search([('lot_id', '=', lot.id), ('state', '=', 'done')])
 assert len(scrap) == 1 and scrap.scrap_qty == 12

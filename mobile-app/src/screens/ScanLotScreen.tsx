@@ -3,6 +3,7 @@ import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'rea
 import { Camera, CameraView, BarcodeScanningResult } from 'expo-camera';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '../auth/AuthContext';
 import { lotsApi } from '../services/api';
 import type { Lot } from '../types';
 
@@ -15,6 +16,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function ScanLotScreen() {
   const navigation = useNavigation();
+  const { user } = useAuth();
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [scannedCode, setScannedCode] = useState<string | null>(null);
   const [scanning, setScanning] = useState(true);
@@ -111,12 +113,12 @@ export default function ScanLotScreen() {
               </View>
 
               <View style={styles.actions}>
-                <TouchableOpacity
-                  style={styles.button}
-                  onPress={() => (navigation as any).navigate('QualityDecision', { lot })}
-                >
-                  <Text style={styles.buttonText}>Quality Decision</Text>
-                </TouchableOpacity>
+                {user?.roles.includes('QUALITY_MANAGER') && lot.qualityStatus === 'in_review' && (
+                  <TouchableOpacity style={styles.button}
+                    onPress={() => (navigation as any).navigate('QualityDecision', { lot })}>
+                    <Text style={styles.buttonText}>Quality Decision</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity style={[styles.button, styles.secondaryButton]} onPress={handleRescan}>
                   <Text style={[styles.buttonText, styles.secondaryButtonText]}>Scan Another</Text>
                 </TouchableOpacity>

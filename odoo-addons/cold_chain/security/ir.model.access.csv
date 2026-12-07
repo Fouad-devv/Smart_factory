@@ -2,3 +2,5 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_cold_excursion_user,cold.excursion user,model_cold_excursion,base.group_user,1,0,0,0
 access_cold_excursion_manager,cold.excursion manager,model_cold_excursion,stock.group_stock_manager,1,1,1,1
 access_cold_excursion_system,cold.excursion system,model_cold_excursion,,1,1,1,0
+access_quality_history_stock,Read lot quality history,model_cold_quality_decision,stock.group_stock_user,1,0,0,0
+access_quality_decision_wizard,Confirm quality decision,model_cold_quality_decision_wizard,cold_chain.group_quality_manager,1,1,1,1

@@ -245,6 +245,8 @@ services:
     container_name: coldchain-odoo-sync
     restart: unless-stopped
     environment:
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://keycloak:8180}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-coldchain}
       ODOO_HOST: ${ODOO_HOST:-odoo}
       ODOO_PORT: ${ODOO_PORT:-8069}
       ODOO_DB: ${ODOO_DB_NAME:-odoo_db}

@@ -8,7 +8,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -30,13 +29,13 @@ class OutboxProcessorServiceTest {
     @Mock
     private OdooSyncService odooSyncService;
 
-    @InjectMocks
     private OutboxProcessorService sut;
 
     private final ObjectMapper mapper = new ObjectMapper();
 
     @BeforeEach
-    void injectMaxAttempts() {
+    void setUp() {
+        sut = new OutboxProcessorService(repo, odooSyncService, mapper);
         ReflectionTestUtils.setField(sut, "maxAttempts", 10);
     }
 
@@ -82,10 +81,10 @@ class OutboxProcessorServiceTest {
         verify(odooSyncService).quarantineLots(eq(List.of(1, 2)), anyString());
     }
 
-    // ── Happy path: QUALITY_DECISION ────────────────────────
+    // ── Legacy unsigned QUALITY_DECISION ────────────────────────
 
     @Test
-    void processOutbox_qualityDecision_markedDone() throws Exception {
+    void processOutbox_unsignedQualityDecision_requiresResubmission() throws Exception {
         PendingOdooAction action = buildAction("QUALITY_DECISION", Map.of(
             "lot_id",   7,
             "decision", "released",
@@ -96,7 +95,8 @@ class OutboxProcessorServiceTest {
 
         sut.processOutbox();
 
-        verify(odooSyncService).applyQualityDecision(7, "released", "Within limits");
+        verifyNoInteractions(odooSyncService);
+        assertThat(action.getStatus()).isEqualTo(Status.FAILED);
     }
 
     // ── Happy path: UPDATE_EXPIRATION ───────────────────────

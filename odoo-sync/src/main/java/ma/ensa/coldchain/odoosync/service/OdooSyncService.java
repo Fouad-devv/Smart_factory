@@ -163,12 +163,9 @@ public class OdooSyncService {
     /**
      * Quality manager decision: release or reject a lot.
      */
-    public void applyQualityDecision(int lotId, String decision, String comment) {
-        log.info("Applying quality decision '{}' to lot id={}", decision, lotId);
-        rpc.write("stock.lot", List.of(lotId), Map.of(
-            "quality_status",  decision,   // "released" or "rejected"
-            "quality_comment", comment
-        ));
+    public void applyQualityDecision(int lotId, String decision, String reason, String subject, String username) {
+        rpc.callModel("stock.lot", "apply_authenticated_quality_decision",
+                List.of(List.of(lotId), decision, reason, subject, username), Map.of());
     }
 
     /**

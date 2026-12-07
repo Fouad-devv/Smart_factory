@@ -106,10 +106,13 @@ public class OutboxProcessorService {
                         (String) payload.getOrDefault("reason", "Cold chain excursion"));
                 }
                 case "CREATE_MAINTENANCE"   -> odooSyncService.createMaintenanceRequest(payload);
-                case "QUALITY_DECISION"     -> odooSyncService.applyQualityDecision(
-                    ((Number) payload.get("lot_id")).intValue(),
-                    (String) payload.get("decision"),
-                    (String) payload.getOrDefault("comment", ""));
+                case "QUALITY_DECISION" -> {
+                    // Legacy jobs contain no authenticated human identity.
+                    action.setStatus(Status.FAILED);
+                    action.setLastError("A quality manager must resubmit this decision through an authenticated session.");
+                    repo.save(action);
+                    return;
+                }
                 case "UPDATE_EXPIRATION"    -> odooSyncService.updateExpirationDate(
                     ((Number) payload.get("lot_id")).intValue(),
                     (String) payload.get("new_expiration_date"));

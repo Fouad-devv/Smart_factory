@@ -10,10 +10,10 @@
             <xpath expr="//sheet" position="before">
                 <header>
                     <button name="action_release" string="Release Lot"
-                            type="object" class="oe_highlight"
+                            type="object" groups="cold_chain.group_quality_manager" class="oe_highlight"
                             invisible="quality_status != 'in_review'"/>
                     <button name="action_reject" string="Reject Lot"
-                            type="object" class="btn-danger"
+                            type="object" groups="cold_chain.group_quality_manager" class="btn-danger"
                             invisible="quality_status != 'in_review'"/>
                 </header>
             </xpath>
@@ -21,7 +21,7 @@
             <xpath expr="//div[hasclass('oe_title')]" position="after">
                 <group>
                     <field name="quality_status"
-                           widget="badge"
+                           readonly="1" widget="badge"
                            decoration-success="quality_status == 'released' or quality_status == 'ok'"
                            decoration-warning="quality_status == 'in_review'"
                            decoration-danger="quality_status == 'rejected'"/>
@@ -29,9 +29,17 @@
             </xpath>
             <!-- Cold Chain Excursions tab — reuse the already-defined cold.excursion list view -->
             <xpath expr="//notebook" position="inside">
+                <page string="Quality Decision History" groups="stock.group_stock_user">
+                    <field name="decision_ids" readonly="1">
+                        <tree create="0" edit="0" delete="0">
+                            <field name="decided_at"/><field name="decision"/><field name="reviewer"/>
+                            <field name="source"/><field name="reason"/>
+                        </tree>
+                    </field>
+                </page>
                 <page string="Cold Chain Excursions" name="excursions">
                     <group string="Quality">
-                        <field name="quality_comment" placeholder="Quality manager decision comment…"/>
+                        <field name="quality_comment" readonly="1"/>
                         <field name="quarantine_reason" readonly="1"/>
                         <field name="total_shelf_life_lost_h" readonly="1"/>
                     </group>
@@ -39,6 +47,17 @@
                            context="{'tree_view_ref': 'cold_chain.view_cold_excursion_list'}"/>
                 </page>
             </xpath>
+        </field>
+    </record>
+    <record id="view_quality_decision_wizard" model="ir.ui.view">
+        <field name="name">Confirm quality decision</field>
+        <field name="model">cold.quality.decision.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Confirm quality decision">
+                <group><field name="lot_id"/><field name="decision"/><field name="reason"/></group>
+                <footer><button name="action_confirm" type="object" string="Confirm" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/></footer>
+            </form>
         </field>
     </record>
 </odoo>
