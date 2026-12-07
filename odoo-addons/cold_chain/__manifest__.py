@@ -1,6 +1,6 @@
 {
     'name': 'Cold Chain Monitoring',
-    'version': '17.0.1.3.0',
+    'version': '17.0.1.4.0',
     'summary': 'Extend Odoo for cold chain supervision — excursions, quarantine, MKT',
     'description': """
 Cold Chain Monitoring — Odoo Extension

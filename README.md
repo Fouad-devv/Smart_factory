@@ -175,6 +175,16 @@ Upgrade the installed `cold_chain` module and assign **Cold Chain Quality API Re
 
 Run `python3 scripts/t03/acceptance.py --quality-decisions` from the repository root for the T-03 regression and the mobile API and Odoo form decision tests.
 
+## FEFO delivery picking in Odoo
+
+When Odoo assigns a customer delivery for a tracked cold-chain product, it reserves eligible lots by their current expiration date. Equal expiry dates use receipt order, and undated lots follow dated lots. Lots under quality review, rejected lots and stock in quarantine locations or their bins are excluded. If eligible stock runs out, the delivery stays partially reserved.
+
+Run the three-lot acceptance scenario from the repository root. It receives stock, quarantines the first-expiring lot, reserves and validates a delivery, and checks a second delivery with insufficient eligible stock.
+
+```bash
+python3 scripts/t03/acceptance.py --fefo
+```
+
 ## Multi-lot loads on T-03
 
 Core snapshots the cargo at the first breach. It measures continuous time outside each product’s limits separately for every valid probe. The truck opens one excursion when a probe qualifies for any lot. Every lot that qualifies during the episode stays linked to that excursion, including after a restart. The common product range is the intersection of the loaded profiles. If the profiles have no common range, each lot still uses its own limits and tolerance.

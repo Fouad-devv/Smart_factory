@@ -165,6 +165,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--prepared-project', help='Dedicated existing T-03 test stack')
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument('--fefo', action='store_true', help='Test Odoo delivery reservations with three lots')
     scenario.add_argument('--quality-decisions', action='store_true', help='Test mobile and Odoo quality decisions after the T-03 scenario')
     scenario.add_argument('--multi-lot', action='store_true', help='Run the T-03 selective quarantine and replay scenario')
     scenario.add_argument('--with-cfa', action='store_true', help='Also exercise the two-probe CF-A reliability scenario')
@@ -174,6 +175,9 @@ if __name__ == '__main__':
     if not re.fullmatch(r't03check[a-z0-9]+', PROJECT):
         parser.error('Use a dedicated t03check project')
     def verify_requested():
+        if args.fefo:
+            return compose('run', '--rm', '-T', '--no-deps', 'odoo', 'odoo', 'shell',
+                           '-d', 'odoo_db', '--no-http', stdin=(ROOT/'scripts/t03/fefo_acceptance.py').read_text())
         if args.multi_lot:
             from multi_lot_acceptance import verify_multi_lot
             return verify_multi_lot(compose, sql, until, origin, api, login)
@@ -192,13 +196,15 @@ if __name__ == '__main__':
         verify_requested()
     else:
         try:
-            compose('up', '-d', '--wait', 'postgres', 'redis', 'keycloak', 'mosquitto')
+            services = ['postgres'] if args.fefo else ['postgres', 'redis', 'keycloak', 'mosquitto']
+            compose('up', '-d', '--wait', *services)
             compose('run', '--rm', '--no-deps', 'odoo', 'odoo', '-d', 'odoo_db', '-i', 'cold_chain',
                     '--without-demo=all', '--stop-after-init', '--no-http', '--log-level=warn')
-            compose('up', '-d', '--wait', 'odoo')
-            compose('exec', '-T', 'odoo', 'odoo', 'shell', '-d', 'odoo_db', '--no-http',
-                    stdin=(ROOT/'scripts/t03/seed_odoo.py').read_text())
-            compose('up', '-d', '--build', '--wait')
+            if not args.fefo:
+                compose('up', '-d', '--wait', 'odoo')
+                compose('exec', '-T', 'odoo', 'odoo', 'shell', '-d', 'odoo_db', '--no-http',
+                        stdin=(ROOT/'scripts/t03/seed_odoo.py').read_text())
+                compose('up', '-d', '--build', '--wait')
             verify_requested()
         except Exception:
             compose('ps', '-a')
