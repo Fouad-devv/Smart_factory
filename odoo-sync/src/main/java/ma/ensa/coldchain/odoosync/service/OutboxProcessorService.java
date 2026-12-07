@@ -72,6 +72,7 @@ public class OutboxProcessorService {
                 action.getPayload(), new TypeReference<>() {});
 
             switch (action.getType()) {
+                case "PREVENTIVE_MAINTENANCE" -> odooSyncService.applyPreventiveMaintenance(payload);
                 case "SHIPMENT_EXPOSURE" -> {
                     var cargo = mapper.valueToTree(payload.get("cargo")).get(0);
                     JsonNode estimate = http.postForObject(aiUrl + "/estimate/shelflife", Map.of(
@@ -112,7 +113,7 @@ public class OutboxProcessorService {
             log.error("Outbox action {} failed (attempt {}): {}",
                 action.getId(), action.getAttempts(), e.getMessage());
 
-            if (!"SHIPMENT_EXPOSURE".equals(action.getType()) && action.getAttempts() >= maxAttempts) {
+            if (!List.of("SHIPMENT_EXPOSURE", "PREVENTIVE_MAINTENANCE").contains(action.getType()) && action.getAttempts() >= maxAttempts) {
                 action.setStatus(Status.FAILED);
                 log.error("Action {} permanently failed after {} attempts", action.getId(), maxAttempts);
             } else {

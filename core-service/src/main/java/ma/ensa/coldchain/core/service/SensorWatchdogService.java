@@ -26,7 +26,7 @@ public class SensorWatchdogService {
         for (String code : overdue) {
             units.lockByCode(code).ifPresent(unit -> {
                 Instant now = Instant.now();
-                monitor.evaluate(unit, null, now, now, false);
+                monitor.evaluate(unit, null, now, now, false, null);
             });
         }
     }

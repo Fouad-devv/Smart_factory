@@ -29,6 +29,8 @@ class UnitPhysics:
     door_open: bool = False
     failure: FailureScenario = FailureScenario.NONE
     failure_remaining_steps: int = 0
+    compressor_on: bool = False
+    degradation_minutes: float = 0.0
     stuck_value: Optional[float] = None
 
     def __post_init__(self):
@@ -38,28 +40,22 @@ class UnitPhysics:
     def step(self, dt_minutes: float = 1.0) -> dict:
         """Advance simulation by dt_minutes. Returns sensor reading dict."""
 
-        # Effective cooling power based on failure scenario
-        effective_k_froid = self.k_froid
-        effective_target = self.target_temp
+        # The thermostat commands a cooling cycle independently of the fault scenario.
+        if self.current_temp >= self.target_temp + 0.6:
+            self.compressor_on = True
+        elif self.current_temp <= self.target_temp - 0.2:
+            self.compressor_on = False
+        running = self.compressor_on and self.failure not in (
+            FailureScenario.COMPRESSOR_FAILURE, FailureScenario.POWER_CUT)
+        door_open = self.door_open or self.failure == FailureScenario.DOOR_LEFT_OPEN
+        efficiency = 1.0
+        if self.failure == FailureScenario.COMPRESSOR_DEGRADATION:
+            self.degradation_minutes += dt_minutes
+            efficiency = max(0.12, 0.75 - self.degradation_minutes / 120)
 
-        if self.failure == FailureScenario.COMPRESSOR_FAILURE or self.failure == FailureScenario.POWER_CUT:
-            effective_k_froid = 0.0  # no cooling
-        elif self.failure == FailureScenario.COMPRESSOR_DEGRADATION:
-            effective_k_froid = self.k_froid * 0.3  # 70% degraded
-
-        # Door state affects heat leakage
-        door_factor = 1.0 if self.door_open else 0.0
-        if self.failure == FailureScenario.DOOR_LEFT_OPEN:
-            door_factor = 1.0
-
-        # Newton's cooling law:
-        # dT/dt = k_froid*(T_target - T) + k_fuite*(T_ambient - T) + k_porte*door_factor*(T_ambient - T) + noise
-        dT = (
-            effective_k_froid * (effective_target - self.current_temp) +
-            self.k_fuite * (self.ambient_temp - self.current_temp) +
-            self.k_porte * door_factor * (self.ambient_temp - self.current_temp)
-        ) * dt_minutes + np.random.normal(0, 0.05)
-
+        rated_cooling = self.k_fuite * (22 - self.target_temp) + 2 * self.k_froid
+        heat_gain = (self.k_fuite + self.k_porte * door_open) * (self.ambient_temp - self.current_temp)
+        dT = (heat_gain - rated_cooling * efficiency * running) * dt_minutes + np.random.normal(0, 0.05)
         self.current_temp += dT
 
         # Sensor reading (may be faked by failure scenario)
@@ -87,15 +83,17 @@ class UnitPhysics:
             "temperature": round(reported_temp, 2),
             "humidity": round(np.clip(humidity, 70, 95), 1),
             "actual_temp": round(self.current_temp, 2),
-            "door_open": self.door_open or self.failure == FailureScenario.DOOR_LEFT_OPEN,
+            "door_open": door_open,
+            "compressor_on": running,
+            "ambient_temp": self.ambient_temp,
             "failure": self.failure.value
         }
 
     def trigger_failure(self, scenario: FailureScenario, duration_steps: int = 30):
+        self.degradation_minutes = 0.0
+        self.door_open = scenario == FailureScenario.DOOR_LEFT_OPEN
         self.failure = scenario
         self.failure_remaining_steps = duration_steps
-        if scenario == FailureScenario.DOOR_LEFT_OPEN:
-            self.door_open = True
 
 # 7 cold units across 2 sites
 def create_default_units() -> list[UnitPhysics]:

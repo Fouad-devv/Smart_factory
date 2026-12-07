@@ -33,6 +33,10 @@ public class OdooSyncService {
         return rpc.callModel("cold.excursion", "monitoring_manifest", List.of(), Map.of());
     }
 
+    public int applyPreventiveMaintenance(Map<String, Object> event) {
+        return rpc.callModel("maintenance.request", "apply_compressor_warning", List.of(event), Map.of()).asInt();
+    }
+
     public int applyShipmentExposure(Map<String, Object> event) {
         return rpc.callModel("cold.excursion", "apply_shipment_exposure", List.of(event), Map.of()).asInt();
     }

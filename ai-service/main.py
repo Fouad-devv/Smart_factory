@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from compressor import CompressorMonitor
 from breach import estimate_breach
 from anomaly import AnomalyDetector
 from predictor import TemperaturePredictor
@@ -17,6 +18,7 @@ from shelf_life import estimate_shelf_life
 # ---------------------------------------------------------------------------
 
 _predictor: Optional[TemperaturePredictor] = None
+_compressor: Optional[CompressorMonitor] = None
 _detector:  Optional[AnomalyDetector]      = None
 _startup_time: float = 0.0
 _model_status: Dict[str, str] = {}
@@ -24,7 +26,8 @@ _model_status: Dict[str, str] = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _predictor, _detector, _startup_time, _model_status
+    global _predictor, _detector, _compressor, _startup_time, _model_status
+    _compressor = CompressorMonitor()
     _startup_time = time.time()
 
     try:
@@ -67,6 +70,8 @@ class TemperatureReading(BaseModel):
     ts: str = Field(..., description="ISO-8601 timestamp")
     temperature: float
     humidity: float = 85.0
+    compressor_on: Optional[bool] = None
+    door_open: Optional[bool] = None
 
 
 class PredictTemperatureRequest(BaseModel):
@@ -75,6 +80,7 @@ class PredictTemperatureRequest(BaseModel):
     readings: List[TemperatureReading] = Field(..., min_length=1)
     min_temp: Optional[float] = None
     max_temp: Optional[float] = None
+    setpoint: Optional[float] = None
     horizon_minutes: int = Field(30, ge=1, le=1440)
 
 
@@ -99,6 +105,7 @@ class AnomalyResponse(BaseModel):
     anomalous_readings: List[str]
     unit_id: str
     readings_evaluated: int
+    diagnosis: Optional[str] = None
 
 
 class TemperatureHistoryEntry(BaseModel):
@@ -195,7 +202,7 @@ async def predict_temperature(request: PredictTemperatureRequest) -> PredictTemp
         horizon_minutes=request.horizon_minutes,
     )
     if request.min_temp is not None and request.max_temp is not None:
-        result.update(estimate_breach(rd, request.min_temp, request.max_temp, request.horizon_minutes))
+        result.update(estimate_breach(rd, request.min_temp, request.max_temp, request.horizon_minutes, request.setpoint))
     return PredictTemperatureResponse(
         **result,
         horizon_minutes=request.horizon_minutes,
@@ -207,6 +214,13 @@ async def predict_temperature(request: PredictTemperatureRequest) -> PredictTemp
 async def detect_anomaly(request: AnomalyRequest) -> AnomalyResponse:
     detector = _require_detector()
     rd = _readings_to_dicts(request.readings)
+
+    if any(r["compressor_on"] is not None for r in rd):
+        diagnosis, score = _compressor.assess(rd)
+        degraded = diagnosis == "compressor_degradation"
+        return AnomalyResponse(is_anomaly=degraded, diagnosis=diagnosis, anomaly_score=score,
+                               anomalous_readings=[rd[-1]["ts"]] if degraded else [],
+                               unit_id=request.unit_id, readings_evaluated=len(rd))
 
     # Feed readings into per-unit buffer — triggers refitting when enough data
     detector.feed(request.unit_id, rd)

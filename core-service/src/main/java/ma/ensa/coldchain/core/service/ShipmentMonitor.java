@@ -52,7 +52,10 @@ public class ShipmentMonitor {
         return values.isEmpty() ? mapper.createArrayNode() : parse(values.get(0));
     }
 
-    public void evaluate(ColdUnit unit, Sensor sample, Instant eventTime, Instant receipt, boolean compressorFault) {
+    public record EquipmentState(boolean running, boolean doorOpen, Double ambientTemp) {}
+
+    public void evaluate(ColdUnit unit, Sensor sample, Instant eventTime, Instant receipt, boolean compressorFault,
+                         EquipmentState equipment) {
         long id = unit.getId();
         db.update("INSERT INTO shipment_monitor(unit_id) VALUES (?) ON CONFLICT DO NOTHING", id);
         var row = db.queryForMap("""
@@ -94,11 +97,17 @@ public class ShipmentMonitor {
 
         double mean = valid.stream().mapToDouble(Sensor::getLastTemp).average().orElseThrow();
         double humidity = valid.stream().mapToDouble(Sensor::getLastHumidity).average().orElseThrow();
+        if (sample == null || !now.equals(eventTime)) equipment = null;
         db.update("""
-            INSERT INTO unit_sample(unit_id,ts,temperature,humidity,valid_sensors) VALUES(?,?,?,?,?)
+            INSERT INTO unit_sample(unit_id,ts,temperature,humidity,valid_sensors,compressor_on,door_open,ambient_temp)
+            VALUES(?,?,?,?,?,?,?,?)
             ON CONFLICT(unit_id,ts) DO UPDATE SET temperature=excluded.temperature,
-            humidity=excluded.humidity,valid_sensors=excluded.valid_sensors
-            """, id, time, mean, humidity, valid.size());
+            humidity=excluded.humidity,valid_sensors=excluded.valid_sensors,
+            compressor_on=coalesce(excluded.compressor_on,unit_sample.compressor_on),
+            door_open=coalesce(excluded.door_open,unit_sample.door_open),
+            ambient_temp=coalesce(excluded.ambient_temp,unit_sample.ambient_temp)
+            """, id, time, mean, humidity, valid.size(), equipment == null ? null : equipment.running(),
+                equipment == null ? null : equipment.doorOpen(), equipment == null ? null : equipment.ambientTemp());
 
         Long active = (Long) row.get("excursion_id");
         var outside = valid.stream().filter(p -> p.getOutsideSince() != null).toList();
@@ -192,6 +201,26 @@ public class ShipmentMonitor {
         if (changed == 1) alert(unit, "PREDICTIVE", "Predicted threshold crossing at " + eta, sample, null, null);
     }
 
+    @Transactional
+    public void assessCompressor(ColdUnit unit, Instant sample, boolean degraded, double temp) {
+        // The timestamp guard handles repeated or delayed AI responses. An unknown assessment
+        // never changes the latch. Only a window of effective cooling can rearm it.
+        var rows = db.queryForList("""
+            SELECT compressor_alert_active FROM shipment_monitor WHERE unit_id=?
+            AND (compressor_assessed_at IS NULL OR compressor_assessed_at<?) FOR UPDATE
+            """, Boolean.class, unit.getId(), Timestamp.from(sample));
+        if (rows.isEmpty()) return;
+        db.update("UPDATE shipment_monitor SET compressor_assessed_at=?, compressor_alert_active=? WHERE unit_id=?",
+                Timestamp.from(sample), degraded, unit.getId());
+        if (!degraded || rows.getFirst()) return;
+        long alertId = alert(unit, "ANOMALY", "Compressor degradation detected at " + temp + " °C",
+                sample, null, null);
+        db.update("""
+            INSERT INTO pending_odoo_action(action_type,status,payload)
+            VALUES('PREVENTIVE_MAINTENANCE','PENDING',jsonb_build_object('alert_id',?::bigint,'unit_code',?::text))
+            """, alertId, unit.getUnitCode());
+    }
+
     private void status(ColdUnit unit, String status) {
         if (status.equals(unit.getStatus())) return;
         unit.setStatus(status);
@@ -199,7 +228,7 @@ public class ShipmentMonitor {
         publisher.publishUnitStatus(unit.getId(), status);
     }
 
-    private void alert(ColdUnit unit, String type, String message, Instant time, Long excursionId, Long sensorId) {
+    private long alert(ColdUnit unit, String type, String message, Instant time, Long excursionId, Long sensorId) {
         Alert alert = alerts.save(Alert.builder().unitId(unit.getId()).unitCode(unit.getUnitCode())
                 .alertType(type).severity("HIGH").message(unit.getUnitCode() + ": " + message)
                 .ts(time).sensorId(sensorId).excursionId(excursionId).acknowledged(false).build());
@@ -209,6 +238,7 @@ public class ShipmentMonitor {
             ON CONFLICT DO NOTHING
             """, alert.getId(), unit.getUnitCode());
         publisher.publishAlert(alert);
+        return alert.getId();
     }
 }
 

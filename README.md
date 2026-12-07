@@ -183,6 +183,22 @@ python3 scripts/t03/acceptance.py --with-cfa
 
 The CF-A test uses the real broker and authenticated gateway. It checks calibration, replay, spikes, independent timers, acknowledgment, restart, and recovery. Its final silence check waits five real minutes with the simulator stopped.
 
+## REC-09 compressor degradation
+
+The simulator cycles the compressor with a thermostat. During `compressor_degradation` its cooling capacity gradually falls while the motor still runs. The telemetry includes the observed motor state, door state and ambient temperature. The scenario name stays inside the simulator.
+
+Core sends valid unit temperatures and equipment observations to the AI anomaly endpoint. The detector examines up to four minutes of observations. Sustained warming with the motor running and the door closed is scored against an Isolation Forest trained on simulated healthy cooling rates. A high score opens an `ANOMALY` alert and queues one preventive request on the linked Odoo equipment. Evidence of effective cooling rearms the alert for a later episode. Unknown or incomplete telemetry leaves the episode unchanged.
+
+On an existing Odoo installation, upgrade the `cold_chain` module to install the maintenance request reference field. Link the compressor equipment to its monitoring unit using `cold_unit_code`. The acceptance fixture configures the T-03 compressor and vaccine lot automatically.
+
+Run the isolated acceptance scenario from the repository root.
+
+```sh
+python3 scripts/t03/acceptance.py --rec09
+```
+
+The run prints the authenticated alert, temperature at detection, first reading above 8 °C, lead time and Odoo request ID. The test replays the outbox action and checks that the same request is retained. The simulator uses 30 seconds of event time per second of wall time.
+
 ## Keycloak Setup
 
 Keycloak is pre-configured with the `coldchain` realm on first boot.

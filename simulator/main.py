@@ -74,6 +74,9 @@ def publish_loop():
                 "humidity": reading["humidity"],
                 "timestamp": event_time.isoformat(),
                 "compressor_fault": fault,
+                "compressor_on": reading["compressor_on"],
+                "door_open": reading["door_open"],
+                "ambient_temp": reading["ambient_temp"],
                 "sensor_fault": scenario == FailureScenario.SENSOR_STUCK,
                 "unit_code": unit_code,
                 "site": unit.site

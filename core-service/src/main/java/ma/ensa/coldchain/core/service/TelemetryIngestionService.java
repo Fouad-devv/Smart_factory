@@ -60,8 +60,14 @@ public class TelemetryIngestionService {
                         .temperature(sensor.getLastTemp()).humidity(sensor.getLastHumidity()).build());
                 publisher.publishReading(unit.getId(), reading);
             }
+            ShipmentMonitor.EquipmentState equipment = null;
+            if (frame.path("compressor_on").isBoolean() && frame.path("door_open").isBoolean()) {
+                equipment = new ShipmentMonitor.EquipmentState(frame.get("compressor_on").asBoolean(),
+                        frame.get("door_open").asBoolean(),
+                        frame.path("ambient_temp").isNumber() ? frame.get("ambient_temp").asDouble() : null);
+            }
             monitor.evaluate(unit, result == SensorReliability.Result.ACCEPT ? sensor : null, time, receipt,
-                    frame.path("compressor_fault").asBoolean(false));
+                    frame.path("compressor_fault").asBoolean(false), equipment);
         } catch (JsonProcessingException | DateTimeParseException e) {
             log.warn("Invalid telemetry on {}: {}", topic, e.getMessage());
         }
