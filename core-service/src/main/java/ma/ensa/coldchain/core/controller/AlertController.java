@@ -2,10 +2,11 @@ package ma.ensa.coldchain.core.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import ma.ensa.coldchain.core.config.DriverAccess;
 import ma.ensa.coldchain.core.model.Alert;
-import ma.ensa.coldchain.core.model.PushToken;
 import ma.ensa.coldchain.core.repository.AlertRepository;
-import ma.ensa.coldchain.core.repository.PushTokenRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import ma.ensa.coldchain.core.service.AuditLogService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,16 +27,18 @@ import java.util.Map;
 public class AlertController {
 
     private final AlertRepository     alertRepository;
-    private final PushTokenRepository pushTokenRepository;
+    private final JdbcTemplate db;
     private final AuditLogService     audit;
 
     @GetMapping
     public ResponseEntity<List<Alert>> listAlerts(
-            @RequestParam(value = "acknowledged", required = false) Boolean acknowledged) {
-        if (Boolean.TRUE.equals(acknowledged)) {
-            return ResponseEntity.ok(alertRepository.findByAcknowledgedTrueOrderByTsDesc());
+            @RequestParam(value = "acknowledged", required = false) Boolean acknowledged, HttpServletRequest request) {
+        var rows = Boolean.TRUE.equals(acknowledged) ? alertRepository.findByAcknowledgedTrueOrderByTsDesc()
+                : alertRepository.findByAcknowledgedFalseOrderByTsDesc();
+        if (DriverAccess.isDriver(request)) {
+            return ResponseEntity.ok(rows.stream().filter(a -> DriverAccess.units(request).contains(a.getUnitCode())).toList());
         }
-        return ResponseEntity.ok(alertRepository.findByAcknowledgedFalseOrderByTsDesc());
+        return ResponseEntity.ok(rows);
     }
 
     @GetMapping("/unit/{unitId}")
@@ -43,12 +46,16 @@ public class AlertController {
         return ResponseEntity.ok(alertRepository.findByUnitIdOrderByTsDesc(unitId));
     }
 
+    @Transactional
     @PostMapping("/{id}/acknowledge")
     public ResponseEntity<Alert> acknowledgeAlert(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body,
             HttpServletRequest request) {
         return alertRepository.findById(id).map(alert -> {
+            if (alert.getExcursionId() != null) {
+                db.update("UPDATE excursion SET status='acknowledged' WHERE id=? AND status='open'", alert.getExcursionId());
+            }
             alert.setAcknowledged(true);
             if (body != null && body.containsKey("actionTaken")) {
                 alert.setActionTaken(body.get("actionTaken"));
@@ -62,17 +69,19 @@ public class AlertController {
     }
 
     @PostMapping("/push-tokens")
-    public ResponseEntity<PushToken> registerPushToken(@RequestBody Map<String, String> body) {
-        String userId = body.get("user_id");
-        String token  = body.get("token");
-        if (userId == null || token == null) return ResponseEntity.badRequest().build();
-
-        return pushTokenRepository.findByToken(token)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> {
-                    PushToken pt = PushToken.builder()
-                            .userId(userId).token(token).createdAt(Instant.now()).build();
-                    return ResponseEntity.ok(pushTokenRepository.save(pt));
-                });
+    public ResponseEntity<Void> registerPushToken(@RequestBody Map<String, String> body, HttpServletRequest request) {
+        String userId = request.getHeader("X-User-Id");
+        String token = body.get("token");
+        if (userId == null || token == null || token.isBlank()) return ResponseEntity.badRequest().build();
+        String roles = request.getHeader("X-User-Roles");
+        String assigned = request.getHeader("X-Assigned-Units");
+        db.update("""
+            INSERT INTO push_token(user_id,token,quality_manager,assigned_units)
+            VALUES(?,?,?,string_to_array(?,','))
+            ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,
+            quality_manager=excluded.quality_manager, assigned_units=excluded.assigned_units
+            """, userId, token, roles != null && List.of(roles.split(",")).contains("QUALITY_MANAGER"),
+                assigned == null ? "" : assigned);
+        return ResponseEntity.noContent().build();
     }
 }

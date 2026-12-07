@@ -17,6 +17,8 @@ export interface ColdUnit {
   name: string;
   unitType: UnitType;
   targetTemp: number | null;
+  minTemp?: number | null;
+  maxTemp?: number | null;
   status: UnitStatus;
   site: Site;
 }
@@ -44,6 +46,13 @@ export interface Reading {
   id: ReadingId;
   temperature: number;
   humidity: number;
+}
+
+export interface UnitSample {
+  ts: number;
+  temperature: number;
+  humidity: number;
+  validSensors: number;
 }
 
 export interface Prediction {

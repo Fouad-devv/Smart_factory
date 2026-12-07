@@ -1,16 +1,12 @@
 package ma.ensa.coldchain.core.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import ma.ensa.coldchain.core.model.ColdUnit;
-import ma.ensa.coldchain.core.model.Reading;
-import ma.ensa.coldchain.core.model.ReadingId;
-import ma.ensa.coldchain.core.model.Sensor;
-import ma.ensa.coldchain.core.repository.ColdUnitRepository;
-import ma.ensa.coldchain.core.repository.ReadingRepository;
-import ma.ensa.coldchain.core.repository.SensorRepository;
+import ma.ensa.coldchain.core.model.*;
+import ma.ensa.coldchain.core.repository.*;
 import ma.ensa.coldchain.core.websocket.StompEventPublisher;
 import org.springframework.integration.mqtt.support.MqttHeaders;
 import org.springframework.messaging.Message;
@@ -18,93 +14,62 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class TelemetryIngestionService {
-
-    private final SensorRepository sensorRepository;
-    private final ColdUnitRepository coldUnitRepository;
-    private final ReadingRepository readingRepository;
-    private final AlertRuleService alertRuleService;
-    private final StompEventPublisher stompEventPublisher;
-    private final ObjectMapper objectMapper;
+    private final SensorRepository sensors;
+    private final ColdUnitRepository units;
+    private final ReadingRepository readings;
+    private final ShipmentMonitor monitor;
+    private final StompEventPublisher publisher;
+    private final ObjectMapper mapper;
 
     @Transactional
     public void handle(Message<?> message) {
         String topic = (String) message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC);
-        String payload = message.getPayload().toString();
-
-        log.debug("MQTT message received on topic={}", topic);
-
+        if (topic == null) return;
+        String[] parts = topic.split("/");
+        if (parts.length != 4 || !parts[0].equals("coldchain") || !parts[3].equals("telemetry")) return;
         try {
-            // Topic format: coldchain/{site}/{unitCode}/telemetry
-            if (topic == null || !topic.endsWith("/telemetry")) {
-                log.debug("Ignoring non-telemetry topic: {}", topic);
-                return;
+            JsonNode frame = mapper.readTree(message.getPayload().toString());
+            String code = frame.path("sensor_id").asText();
+            if (code.isBlank() || code.length() > 50) return;
+            Instant receipt = Instant.now();
+            Instant time = frame.hasNonNull("timestamp") ? Instant.parse(frame.get("timestamp").asText()) : receipt;
+            // Match PostgreSQL timestamp precision for retransmissions.
+            time = time.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+            ColdUnit unit = units.lockByCode(parts[2]).orElse(null);
+            if (unit == null) return;
+            Sensor sensor = sensors.findBySensorCode(code).orElseGet(() -> sensors.save(
+                    Sensor.builder().sensorCode(code).sensorType("TEMPERATURE_HUMIDITY").unit(unit).build()));
+            if (sensor.getUnit() == null || !unit.getId().equals(sensor.getUnit().getId())) return;
+            String before = sensor.getHealth();
+            double raw = frame.path("temperature").isNumber() ? frame.get("temperature").asDouble() : Double.NaN;
+            double humidity = !frame.has("humidity") ? 0 : frame.path("humidity").asDouble(Double.NaN);
+            var result = SensorReliability.observe(sensor, time, receipt, raw, humidity,
+                    frame.path("sensor_fault").asBoolean(false));
+            if (result == SensorReliability.Result.DUPLICATE_OR_LATE || result == SensorReliability.Result.SUSPECT) return;
+            if (result == SensorReliability.Result.FAULT && !before.equals("FAULTY")) {
+                monitor.sensorAlert(unit, sensor, "SENSOR_FAULT", time);
             }
-
-            String[] parts = topic.split("/");
-            if (parts.length < 4) {
-                log.warn("Unexpected topic format: {}", topic);
-                return;
+            if (result == SensorReliability.Result.ACCEPT) {
+                Reading reading = readings.save(Reading.builder().id(new ReadingId(sensor.getId(), time))
+                        .temperature(sensor.getLastTemp()).humidity(sensor.getLastHumidity()).build());
+                publisher.publishReading(unit.getId(), reading);
             }
-            String unitCode = parts[2];
-
-            // Parse JSON payload
-            JsonNode json = objectMapper.readTree(payload);
-
-            String sensorCode = json.path("sensor_id").asText();
-            double temperature = json.path("temperature").asDouble();
-            double humidity = json.path("humidity").asDouble(0.0);
-
-            Instant ts;
-            JsonNode tsNode = json.path("timestamp");
-            if (!tsNode.isMissingNode() && !tsNode.isNull()) {
-                ts = Instant.parse(tsNode.asText());
-            } else {
-                ts = Instant.now();
+            ShipmentMonitor.EquipmentState equipment = null;
+            if (frame.path("compressor_on").isBoolean() && frame.path("door_open").isBoolean()) {
+                equipment = new ShipmentMonitor.EquipmentState(frame.get("compressor_on").asBoolean(),
+                        frame.get("door_open").asBoolean(),
+                        frame.path("ambient_temp").isNumber() ? frame.get("ambient_temp").asDouble() : null);
             }
-
-            // Find or create sensor
-            Sensor sensor = sensorRepository.findBySensorCode(sensorCode)
-                    .orElseGet(() -> {
-                        // Find the cold unit to link the sensor
-                        ColdUnit unit = coldUnitRepository.findByUnitCode(unitCode).orElse(null);
-                        Sensor newSensor = Sensor.builder()
-                                .sensorCode(sensorCode)
-                                .sensorType("TEMPERATURE_HUMIDITY")
-                                .unit(unit)
-                                .build();
-                        return sensorRepository.save(newSensor);
-                    });
-
-            // Find cold unit
-            ColdUnit unit = coldUnitRepository.findByUnitCode(unitCode).orElse(null);
-            if (unit == null) {
-                log.warn("No ColdUnit found for unitCode={}; reading will still be persisted", unitCode);
-            }
-
-            // Persist reading
-            ReadingId readingId = new ReadingId(sensor.getId(), ts);
-            Reading reading = Reading.builder()
-                    .id(readingId)
-                    .temperature(temperature)
-                    .humidity(humidity)
-                    .build();
-            readingRepository.save(reading);
-            log.debug("Persisted reading sensorId={} ts={} temp={} hum={}", sensor.getId(), ts, temperature, humidity);
-
-            // Push reading via WebSocket
-            if (unit != null) {
-                stompEventPublisher.publishReading(unit.getId(), reading);
-                // Evaluate alert rules
-                alertRuleService.evaluate(unit, reading);
-            }
-
-        } catch (Exception e) {
-            log.error("Failed to process MQTT message on topic={}: {}", topic, e.getMessage(), e);
+            monitor.evaluate(unit, result == SensorReliability.Result.ACCEPT ? sensor : null, time, receipt,
+                    frame.path("compressor_fault").asBoolean(false), equipment);
+        } catch (JsonProcessingException | DateTimeParseException e) {
+            log.warn("Invalid telemetry on {}: {}", topic, e.getMessage());
         }
     }
 }

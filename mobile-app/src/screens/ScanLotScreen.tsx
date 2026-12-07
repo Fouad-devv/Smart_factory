@@ -3,6 +3,7 @@ import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'rea
 import { Camera, CameraView, BarcodeScanningResult } from 'expo-camera';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '../auth/AuthContext';
 import { lotsApi } from '../services/api';
 import type { Lot } from '../types';
 
@@ -15,6 +16,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function ScanLotScreen() {
   const navigation = useNavigation();
+  const { user } = useAuth();
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [scannedCode, setScannedCode] = useState<string | null>(null);
   const [scanning, setScanning] = useState(true);
@@ -67,7 +69,7 @@ export default function ScanLotScreen() {
       {scanning ? (
         <View style={styles.scanContainer}>
           <CameraView
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
             onBarcodeScanned={handleBarCodeScanned}
             barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'ean13', 'ean8'] }}
           />
@@ -111,12 +113,12 @@ export default function ScanLotScreen() {
               </View>
 
               <View style={styles.actions}>
-                <TouchableOpacity
-                  style={styles.button}
-                  onPress={() => (navigation as any).navigate('QualityDecision', { lot })}
-                >
-                  <Text style={styles.buttonText}>Quality Decision</Text>
-                </TouchableOpacity>
+                {user?.roles.includes('QUALITY_MANAGER') && lot.qualityStatus === 'in_review' && (
+                  <TouchableOpacity style={styles.button}
+                    onPress={() => (navigation as any).navigate('QualityDecision', { lot })}>
+                    <Text style={styles.buttonText}>Quality Decision</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity style={[styles.button, styles.secondaryButton]} onPress={handleRescan}>
                   <Text style={[styles.buttonText, styles.secondaryButtonText]}>Scan Another</Text>
                 </TouchableOpacity>
@@ -142,7 +144,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f172a' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0f172a' },
   scanContainer: { flex: 1, position: 'relative' },
-  overlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   scanFrame: {
     width: 240, height: 240,
     borderWidth: 2, borderColor: '#6366f1',

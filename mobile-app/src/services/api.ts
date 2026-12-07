@@ -1,7 +1,7 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
 import { loadAccessToken, loadRefreshToken, refreshAccessToken, getDiscovery } from '../auth/keycloak';
-import type { Alert, ColdUnit, Excursion, Lot, Prediction, Reading } from '../types';
+import type { Alert, ColdUnit, Excursion, Lot, Prediction, UnitSample } from '../types';
 
 const BASE_URL = (Constants.expoConfig!.extra as any).apiBaseUrl as string;
 
@@ -54,9 +54,9 @@ export const unitsApi = {
   get: (id: string): Promise<ColdUnit> =>
     api.get(`/api/v1/units/${id}`).then(r => r.data),
 
-  readings: (unitId: string | number, hours = 6): Promise<Reading[]> => {
+  readings: (unitId: string | number, hours = 6): Promise<UnitSample[]> => {
     const since = new Date(Date.now() - hours * 3_600_000).toISOString();
-    return api.get('/api/v1/readings', { params: { unit_id: unitId, limit: 200, since } }).then(r => r.data);
+    return api.get(`/api/v1/units/${unitId}/samples`, { params: { limit: 5000, since } }).then(r => r.data);
   },
 
   predictions: (unitId: string): Promise<Prediction[]> =>

@@ -1,8 +1,13 @@
 package ma.ensa.coldchain.odoosync.controller;
 
 import ma.ensa.coldchain.odoosync.service.OdooSyncService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,8 +22,6 @@ import java.util.Map;
  */
 @RestController
 public class SyncController {
-
-    private static final Logger log = LoggerFactory.getLogger(SyncController.class);
 
     private final OdooSyncService syncService;
 
@@ -43,22 +46,20 @@ public class SyncController {
         return ResponseEntity.ok(lot);
     }
 
-    /**
-     * Quality manager decision: release or reject a quarantined lot.
-     * Body: { lot_id: int, decision: "released"|"rejected", comment: string }
-     * X-User-Id header injected by the Gateway for auditability (BNF-08).
-     */
-    @PostMapping("/api/v1/quality/decision")
-    public ResponseEntity<Void> qualityDecisionPublic(
-            @RequestBody Map<String, Object> payload,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+    public record Decision(@Positive int lot_id,
+                           @NotNull
+                           @Pattern(regexp = "released|rejected") String decision,
+                           @NotBlank String comment) {}
 
-        int lotId = ((Number) payload.get("lot_id")).intValue();
-        String decision = (String) payload.get("decision");
-        String comment  = (String) payload.getOrDefault("comment", "");
-
-        log.info("Quality decision '{}' on lot {} by user={}", decision, lotId, userId);
-        syncService.applyQualityDecision(lotId, decision, comment);
+    @PostMapping({"/api/v1/quality/decision", "/internal/odoo/quality-decision"})
+    public ResponseEntity<Void> qualityDecision(
+            @Valid @RequestBody Decision body,
+            @AuthenticationPrincipal Jwt reviewer) {
+        String subject = reviewer.getSubject();
+        if (subject == null || subject.isBlank()) return ResponseEntity.status(403).build();
+        String name = reviewer.getClaimAsString("preferred_username");
+        syncService.applyQualityDecision(body.lot_id(), body.decision(), body.comment().strip(),
+                subject, name == null || name.isBlank() ? subject : name);
         return ResponseEntity.noContent().build();
     }
 
@@ -100,16 +101,6 @@ public class SyncController {
     public ResponseEntity<Map<String, Object>> createMaintenance(@RequestBody Map<String, Object> payload) {
         int id = syncService.createMaintenanceRequest(payload);
         return ResponseEntity.ok(Map.of("maintenance_request_id", id));
-    }
-
-    @PostMapping("/internal/odoo/quality-decision")
-    public ResponseEntity<Void> qualityDecisionInternal(@RequestBody Map<String, Object> payload) {
-        syncService.applyQualityDecision(
-            ((Number) payload.get("lot_id")).intValue(),
-            (String) payload.get("decision"),
-            (String) payload.getOrDefault("comment", "")
-        );
-        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/internal/odoo/lots/{lotId}/expiration")

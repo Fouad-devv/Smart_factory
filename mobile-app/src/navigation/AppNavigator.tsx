@@ -11,6 +11,7 @@ import UnitsScreen           from '../screens/UnitsScreen';
 import AlertsScreen          from '../screens/AlertsScreen';
 import ProfileScreen         from '../screens/ProfileScreen';
 import UnitDetailScreen      from '../screens/UnitDetailScreen';
+import ScanLotScreen from '../screens/ScanLotScreen';
 import QualityDecisionScreen from '../screens/QualityDecisionScreen';
 
 const Tab   = createBottomTabNavigator();
@@ -28,10 +29,12 @@ const TAB_ICONS: Record<string, { active: string; inactive: string }> = {
   Dashboard: { active: 'grid',           inactive: 'grid-outline' },
   Units:     { active: 'thermometer',    inactive: 'thermometer-outline' },
   Alerts:    { active: 'notifications',  inactive: 'notifications-outline' },
+  ScanLot:   { active: 'qr-code', inactive: 'qr-code-outline' },
   Profile:   { active: 'person',         inactive: 'person-outline' },
 };
 
 function MainTabs() {
+  const { user } = useAuth();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -57,6 +60,9 @@ function MainTabs() {
       <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Dashboard' }} />
       <Tab.Screen name="Units"     component={UnitsScreen}     options={{ title: 'Cold Units' }} />
       <Tab.Screen name="Alerts"    component={AlertsScreen}    options={{ title: 'Alerts' }} />
+      {user?.roles.some(role => ['QUALITY_MANAGER', 'OPERATOR'].includes(role)) && (
+        <Tab.Screen name="ScanLot" component={ScanLotScreen} options={{ title: 'Scan lot' }} />
+      )}
       <Tab.Screen name="Profile"   component={ProfileScreen}   options={{ title: 'Profile' }} />
     </Tab.Navigator>
   );
@@ -71,11 +77,14 @@ function AuthStack() {
 }
 
 function AppStack() {
+  const { user } = useAuth();
   return (
     <Stack.Navigator>
       <Stack.Screen name="Main"            component={MainTabs}            options={{ headerShown: false }} />
       <Stack.Screen name="UnitDetail"      component={UnitDetailScreen}    options={{ title: 'Unit Detail',     ...HEADER }} />
-      <Stack.Screen name="QualityDecision" component={QualityDecisionScreen} options={{ title: 'Quality Decision', ...HEADER }} />
+      {user?.roles.includes('QUALITY_MANAGER') && (
+        <Stack.Screen name="QualityDecision" component={QualityDecisionScreen} options={{ title: 'Quality Decision', ...HEADER }} />
+      )}
     </Stack.Navigator>
   );
 }

@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="group_quality_manager" model="res.groups">
+        <field name="name">Cold Chain Quality Manager</field>
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
+    </record>
+    <record id="group_quality_relay" model="res.groups">
+        <field name="name">Cold Chain Quality API Relay</field>
+        <field name="comment">For the authenticated Odoo Sync service account only.</field>
+    </record>
+    <record id="quality_history_company_rule" model="ir.rule">
+        <field name="name">Lot quality decisions in permitted companies</field>
+        <field name="model_id" ref="model_cold_quality_decision"/>
+        <field name="domain_force">[('lot_id.company_id', 'in', company_ids)]</field>
+    </record>
     <!-- Record rules: quality managers can write excursion-linked lots -->
     <record id="rule_lot_quality_manager" model="ir.rule">
         <field name="name">Stock Lot — Quality Manager full access</field>

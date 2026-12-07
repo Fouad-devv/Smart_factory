@@ -157,10 +157,9 @@ class OdooSyncServiceTest {
 
     @Test
     void applyQualityDecision_writesDecisionToLot() {
-        sut.applyQualityDecision(7, "released", "All within limits");
-
-        verify(rpc).write(eq("stock.lot"), eq(List.of(7)),
-            argThat(m -> "released".equals(m.get("quality_status"))));
+        sut.applyQualityDecision(7, "released", "All within limits", "subject-7", "quality-manager");
+        verify(rpc).callModel("stock.lot", "apply_authenticated_quality_decision",
+                List.of(List.of(7), "released", "All within limits", "subject-7", "quality-manager"), Map.of());
     }
 
     // ── updateExpirationDate ─────────────────────────────────

@@ -23,8 +23,8 @@ interface Props {
 
 export default function UnitCard({ unit, onPress }: Props) {
   const color  = STATUS_COLOR[unit.status] ?? '#6B7280';
-  const tMin   = (unit.targetTemp ?? 4) - 2;
-  const tMax   = (unit.targetTemp ?? 4) + 2;
+  const tMin   = unit.minTemp ?? ((unit.targetTemp ?? 4) - 2);
+  const tMax   = unit.maxTemp ?? ((unit.targetTemp ?? 4) + 2);
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>

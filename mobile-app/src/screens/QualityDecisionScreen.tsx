@@ -24,7 +24,7 @@ export default function QualityDecisionScreen() {
 
   const [comment, setComment] = useState('');
 
-  const isQualityManager = user?.roles.includes('QUALITY_MANAGER') || user?.roles.includes('ADMIN');
+  const isQualityManager = user?.roles.includes('QUALITY_MANAGER');
 
   const { mutate: decide, isPending } = useMutation({
     mutationFn: ({ decision }: { decision: 'released' | 'rejected' }) =>

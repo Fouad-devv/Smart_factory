@@ -37,11 +37,17 @@ public class ReferenceSyncService {
         this.restTemplate = new RestTemplate();
     }
 
-    @Scheduled(fixedDelay = 5 * 60 * 1000, initialDelay = 30_000)
+    @Scheduled(fixedDelayString = "${reference.sync-ms:300000}", initialDelay = 2000)
     public void syncReferences() {
         log.info("[RefSync] Starting reference data sync to Core...");
         boolean anyFailure = false;
 
+        try {
+            put(coreUrl("/internal/cache/shipments"), odooSyncService.shipmentManifest());
+        } catch (Exception e) {
+            log.warn("Shipment manifest sync failed: {}", e.getMessage());
+            anyFailure = true;
+        }
         anyFailure |= !pushThresholds();
         anyFailure |= !pushLots();
         anyFailure |= !pushLocations();

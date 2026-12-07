@@ -53,8 +53,8 @@ class ColdChainWebSocket {
     }
   }
 
-  onUnitUpdate(unitId: string, cb: EventCallback<ColdUnit>) {
-    this.addSubscription(`/topic/units/${unitId}`, msg => {
+  onUnitUpdate(unitId: number, cb: EventCallback<Pick<ColdUnit, 'status'>>) {
+    this.addSubscription(`/topic/units/${unitId}/status`, msg => {
       cb(JSON.parse(msg.body) as ColdUnit);
     });
   }
@@ -66,7 +66,7 @@ class ColdChainWebSocket {
   }
 
   onNewReading(unitId: string, cb: EventCallback<Reading>) {
-    this.addSubscription(`/topic/readings/${unitId}`, msg => {
+    this.addSubscription(`/topic/units/${unitId}/readings`, msg => {
       cb(JSON.parse(msg.body) as Reading);
     });
   }

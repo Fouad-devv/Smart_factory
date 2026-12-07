@@ -16,6 +16,7 @@ public class PendingOdooAction {
     @Column(name = "action_type", nullable = false, length = 50)
     private String type;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String payload;
 

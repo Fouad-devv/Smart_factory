@@ -2,11 +2,20 @@ server:
   port: 8082
 
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_URL:http://keycloak:8180}/realms/${KEYCLOAK_REALM:coldchain}/protocol/openid-connect/certs
+  task:
+    scheduling:
+      pool:
+        size: 2
   application:
     name: coldchain-odoo-sync
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/coldchain_db}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/coldchain_db}
     username: ${SPRING_DATASOURCE_USERNAME:coldchain}
     password: ${SPRING_DATASOURCE_PASSWORD:changeme}
     hikari:

@@ -1,5 +1,4 @@
 import * as AuthSession from 'expo-auth-session';
-import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -26,14 +25,15 @@ export async function getDiscovery() {
   return AuthSession.fetchDiscoveryAsync(DISCOVERY_URL);
 }
 
-export function buildAuthRequest(redirectUri: string) {
+export function buildAuthRequest(redirectUri: string, useBrowserReturn = false) {
   return new AuthSession.AuthRequest({
     clientId:            keycloakClientId,
     scopes:              ['openid', 'profile', 'email', 'roles'],
     redirectUri,
     usePKCE:             true,
     responseType:        AuthSession.ResponseType.Code,
-    extraParams:         { kc_locale: 'fr' },
+    prompt:              AuthSession.Prompt.Login,
+    extraParams:         { kc_locale: 'fr', ...(useBrowserReturn && { response_mode: 'fragment' }) },
   });
 }
 
@@ -55,6 +55,47 @@ const store = {
     await SecureStore.deleteItemAsync(key);
   },
 };
+
+interface PendingLogin {
+  state: string;
+  codeVerifier: string;
+  redirectUri: string;
+  callbackUri: string;
+  createdAt: number;
+}
+
+const PENDING_LOGIN = 'kc_pending_login';
+
+export async function rememberLogin(login: PendingLogin) {
+  await store.set(PENDING_LOGIN, JSON.stringify(login));
+}
+
+export async function forgetLogin() {
+  await store.del(PENDING_LOGIN);
+}
+
+// The provider serializes browser, deep-link and startup callbacks so a code is used once.
+export async function exchangeLoginReturn(url: string) {
+  const saved = await store.get(PENDING_LOGIN);
+  if (!saved) return;
+  const login: PendingLogin = JSON.parse(saved);
+  const separator = url.search(/[?#]/);
+  if (separator < 0 || url.slice(0, separator) !== login.redirectUri) return;
+  const params = new URLSearchParams(url.slice(separator + 1));
+  if (!login.state || params.get('state') !== login.state) return;
+
+  await forgetLogin();
+  if (Date.now() - login.createdAt > 10 * 60_000) throw new Error('Sign-in expired. Please sign in again.');
+  if (params.has('error')) throw new Error(params.get('error_description') || params.get('error') || 'Sign-in failed.');
+  const code = params.get('code');
+  if (!code) throw new Error('The sign-in response was incomplete. Please sign in again.');
+  return AuthSession.exchangeCodeAsync({
+    clientId: keycloakClientId,
+    redirectUri: login.callbackUri,
+    code,
+    extraParams: { code_verifier: login.codeVerifier },
+  }, await getDiscovery());
+}
 
 export async function saveTokens(access: string, refresh: string, id: string) {
   await Promise.all([
@@ -80,6 +121,28 @@ export async function clearTokens() {
   ]);
 }
 
+export async function signOutFromKeycloak() {
+  const refreshToken = await loadRefreshToken();
+  await clearTokens();
+  if (!refreshToken) return;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(`${DISCOVERY_URL}/protocol/openid-connect/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: keycloakClientId, refresh_token: refreshToken }).toString(),
+      signal: controller.signal,
+    });
+    if (!response.ok) console.warn('[Auth] Keycloak sign-out returned', response.status);
+  } catch {
+    console.warn('[Auth] Could not reach Keycloak during sign-out');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // ── Token refresh ─────────────────────────────────────────────
 
 export async function refreshAccessToken(
@@ -91,6 +154,7 @@ export async function refreshAccessToken(
     discovery
   );
   if (!result.accessToken) throw new Error('Token refresh failed');
+  if (await loadRefreshToken() !== refreshToken) throw new Error('The mobile session has changed');
   const newRefresh = result.refreshToken ?? refreshToken;
   const newId      = result.idToken      ?? '';
   await saveTokens(result.accessToken, newRefresh, newId);

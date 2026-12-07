@@ -31,6 +31,37 @@ public class Sensor {
     @Column(name = "sensor_type")
     private String sensorType;
 
+    private double calibrationOffset;
+    @Builder.Default
+    private String health = "UNKNOWN";
+    @Builder.Default
+    private java.time.Instant receivedAt = java.time.Instant.now();
+    private java.time.Instant lastEvent;
+    private java.time.Instant acceptedAt;
+    private Double lastTemp;
+    private Double lastHumidity;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Double candidateTemp;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.time.Instant outsideSince;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Double outsideMin;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Double outsideMax;
+
+    @Builder.Default
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    private java.util.Map<String, String> lotBreachStarts = new java.util.HashMap<>();
+
+    public void clearBreach() {
+        lotBreachStarts.clear();
+        outsideSince = null;
+        outsideMin = null;
+        outsideMax = null;
+    }
+
     @ManyToOne
     @JoinColumn(name = "unit_id")
     private ColdUnit unit;

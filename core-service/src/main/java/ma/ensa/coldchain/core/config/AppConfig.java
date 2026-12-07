@@ -12,7 +12,10 @@ public class AppConfig {
 
     @Bean
     public RestTemplate restTemplate() {
-        return new RestTemplate();
+        var transport = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        transport.setConnectTimeout(2000);
+        transport.setReadTimeout(5000);
+        return new RestTemplate(transport);
     }
 
     @Bean
