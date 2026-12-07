@@ -53,6 +53,8 @@ function FleetDonut({ ok, atRisk, excursion, offline }: {
     { value: offline,   color: '#94A3B8' },
   ];
 
+  const visibleCount = segs.filter(s => s.value > 0).length;
+  const gap = visibleCount > 1 ? 3 : 0;
   let startPos = 0;
 
   return (
@@ -60,6 +62,17 @@ function FleetDonut({ ok, atRisk, excursion, offline }: {
       <Circle cx={DCX} cy={DCY} r={DR} fill="none" stroke="#F3F4F6" strokeWidth={DSW} />
       {segs.map((s, i) => {
         if (s.value === 0) return null;
+        if (visibleCount === 1) {
+          return (
+            <Circle
+              key={i}
+              cx={DCX} cy={DCY} r={DR}
+              fill="none"
+              stroke={s.color}
+              strokeWidth={DSW}
+            />
+          );
+        }
         const segLen = (s.value / total) * DC;
         const dashOffset = DC * 0.25 - startPos;
         startPos += segLen;
@@ -76,8 +89,11 @@ function FleetDonut({ ok, atRisk, excursion, offline }: {
           />
         );
       })}
-      <SvgText x={DCX} y={DCY - 6} textAnchor="middle" fontSize={26} fontWeight="800" fill="#111928">
-        {nominalPct}%
+      <SvgText x={DCX - 8} y={DCY - 4} textAnchor="middle" fontSize={24} fontWeight="800" fill="#111928">
+        {nominalPct}
+      </SvgText>
+      <SvgText x={DCX + 18} y={DCY - 14} textAnchor="middle" fontSize={13} fontWeight="700" fill="#111928">
+        %
       </SvgText>
       <SvgText x={DCX} y={DCY + 13} textAnchor="middle" fontSize={10} fill="#9CA3AF">
         IN RANGE
