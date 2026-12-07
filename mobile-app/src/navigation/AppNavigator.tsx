@@ -90,9 +90,9 @@ function AppStack() {
 }
 
 export default function AppNavigator() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, isLoggingIn } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || isLoggingIn) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: BRAND }}>
         <ActivityIndicator size="large" color="#fff" />

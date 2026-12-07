@@ -35,11 +35,8 @@ async function getLoginRedirects() {
     const host = project?.debuggerHost || Constants.expoConfig?.hostUri;
     if (!host) throw new Error('Open the project from its Expo Go QR code and try again.');
     const secure = expoLaunch?.[1] === 'exps';
-    return {
-      redirectUri: `${secure ? 'exps' : 'exp'}://${host}/--/auth`,
-      callbackUri: `${secure ? 'https' : 'http'}://${host}/expo-return.html`,
-      useBrowserReturn: true,
-    };
+    const uri = `${secure ? 'exps' : 'exp'}://${host}/--/auth`;
+    return { redirectUri: uri, callbackUri: uri, useBrowserReturn: false };
   }
   const redirectUri = Linking.createURL('auth');
   return { redirectUri, callbackUri: redirectUri, useBrowserReturn: false };

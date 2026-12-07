@@ -32,7 +32,6 @@ export function buildAuthRequest(redirectUri: string, useBrowserReturn = false) 
     redirectUri,
     usePKCE:             true,
     responseType:        AuthSession.ResponseType.Code,
-    prompt:              AuthSession.Prompt.Login,
     extraParams:         { kc_locale: 'fr', ...(useBrowserReturn && { response_mode: 'fragment' }) },
   });
 }
