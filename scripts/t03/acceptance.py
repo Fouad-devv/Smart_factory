@@ -103,14 +103,14 @@ def verify():
         api(gateway + '/api/v1/alerts/push-tokens', {'token': 'local-' + recipient}, token)
     print('PASS driver login, assigned truck and device registrations', flush=True)
     until('in-range telemetry before failure', lambda: sql(
-        "SELECT 1 FROM shipment_monitor WHERE last_ts IS NOT NULL AND outside_since IS NULL"))
+        "SELECT 1 FROM shipment_monitor m JOIN cold_unit u ON u.id=m.unit_id WHERE u.unit_code='T-03' AND last_ts IS NOT NULL AND outside_since IS NULL"))
     prior = int(sql('SELECT coalesce(max(id),0) FROM alert'))
     api(simulator + '/scenarios', {'unit_code': 'T-03', 'scenario': 'compressor_failure', 'duration_steps': 110})
     predicate = f"unit_code='T-03' AND id>{prior}"
     warning = until('predictive warning', lambda: sql(
         f"SELECT ts FROM alert WHERE {predicate} AND alert_type='PREDICTIVE' ORDER BY id LIMIT 1"))
     until('out of range, with no excursion yet', lambda: sql(
-        'SELECT 1 FROM shipment_monitor WHERE outside_since IS NOT NULL AND excursion_id IS NULL'))
+        "SELECT 1 FROM shipment_monitor m JOIN cold_unit u ON u.id=m.unit_id WHERE u.unit_code='T-03' AND outside_since IS NOT NULL AND excursion_id IS NULL"))
     opened = until('sustained breach opens excursion', lambda: sql(
         f"SELECT id||'|'||excursion_id FROM alert WHERE {predicate} AND alert_type='TEMPERATURE_EXCURSION'"))
     alert_id, excursion_id = map(int, opened.split('|'))
@@ -164,12 +164,19 @@ def verify():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--prepared-project', help='Dedicated existing T-03 test stack')
+    parser.add_argument('--with-cfa', action='store_true', help='Also exercise the two-probe CF-A reliability scenario')
     args = parser.parse_args()
     PROJECT = args.prepared_project or 't03check' + secrets.token_hex(4)
     if not re.fullmatch(r't03check[a-z0-9]+', PROJECT):
         parser.error('Use a dedicated t03check project')
-    if args.prepared_project:
+    def verify_requested():
         verify()
+        if args.with_cfa:
+            from cfa_acceptance import verify_cfa
+            verify_cfa(compose, sql, until, origin, api, login)
+
+    if args.prepared_project:
+        verify_requested()
     else:
         try:
             compose('up', '-d', '--wait', 'postgres', 'redis', 'keycloak', 'mosquitto')
@@ -179,7 +186,7 @@ if __name__ == '__main__':
             compose('exec', '-T', 'odoo', 'odoo', 'shell', '-d', 'odoo_db', '--no-http',
                     stdin=(ROOT/'scripts/t03/seed_odoo.py').read_text())
             compose('up', '-d', '--build', '--wait')
-            verify()
+            verify_requested()
         except Exception:
             compose('ps', '-a')
             print(sql("SELECT action_type,status,attempts FROM pending_odoo_action") if

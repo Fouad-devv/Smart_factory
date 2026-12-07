@@ -44,6 +44,10 @@ public class ColdUnit {
     @jakarta.persistence.Transient
     private Double maxTemp;
 
+    private Double profileMin;
+    private Double profileMax;
+    private int toleranceMinutes;
+
     @Column(name = "target_temp")
     private Double targetTemp;
 

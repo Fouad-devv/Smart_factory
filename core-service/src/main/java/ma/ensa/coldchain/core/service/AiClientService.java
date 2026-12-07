@@ -3,12 +3,9 @@ package ma.ensa.coldchain.core.service;
 import lombok.extern.slf4j.Slf4j;
 import ma.ensa.coldchain.core.model.ColdUnit;
 import ma.ensa.coldchain.core.model.Prediction;
-import ma.ensa.coldchain.core.model.Reading;
-import ma.ensa.coldchain.core.model.Sensor;
 import ma.ensa.coldchain.core.repository.ColdUnitRepository;
 import ma.ensa.coldchain.core.repository.PredictionRepository;
-import ma.ensa.coldchain.core.repository.ReadingRepository;
-import ma.ensa.coldchain.core.repository.SensorRepository;
+import ma.ensa.coldchain.core.repository.UnitSampleRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -31,23 +28,20 @@ public class AiClientService {
     private final RestTemplate restTemplate;
     private final String aiBaseUrl;
     private final ColdUnitRepository unitRepo;
-    private final SensorRepository sensorRepo;
-    private final ReadingRepository readingRepo;
+    private final UnitSampleRepository samples;
     private final PredictionRepository predictionRepo;
 
     public AiClientService(
             ShipmentMonitor shipments, RestTemplate restTemplate,
             @Value("${ai.base-url}") String aiBaseUrl,
             ColdUnitRepository unitRepo,
-            SensorRepository sensorRepo,
-            ReadingRepository readingRepo,
+            UnitSampleRepository samples,
             PredictionRepository predictionRepo) {
         this.shipments = shipments;
         this.restTemplate = restTemplate;
         this.aiBaseUrl = aiBaseUrl;
         this.unitRepo = unitRepo;
-        this.sensorRepo = sensorRepo;
-        this.readingRepo = readingRepo;
+        this.samples = samples;
         this.predictionRepo = predictionRepo;
     }
 
@@ -56,25 +50,17 @@ public class AiClientService {
         List<ColdUnit> units = unitRepo.findAll();
         for (ColdUnit unit : units) {
             try {
-                List<Sensor> sensors = sensorRepo.findByUnit_Id(unit.getId());
-                if (sensors.isEmpty()) continue;
-
                 Instant since = Instant.now().minus(30, ChronoUnit.MINUTES);
-                List<Long> sensorIds = sensors.stream()
-                        .map(Sensor::getId)
-                        .collect(Collectors.toList());
-                List<Reading> readings = readingRepo.findRecentBySensorIds(sensorIds, since);
+                var readings = new ArrayList<>(samples.recent(unit.getId(), since, 60));
                 if (readings.isEmpty()) continue;
-
-                readings = new ArrayList<>(readings.subList(0, Math.min(60, readings.size())));
                 Collections.reverse(readings);
                 Map<String, Object> request = new HashMap<>(Map.of(
                         "unit_id", String.valueOf(unit.getId()),
                         "unit_code", unit.getUnitCode(),
                         "readings", readings.stream().map(r -> Map.of(
-                                "ts", r.getId().getTs().toString(),
-                                "temperature", r.getTemperature(),
-                                "humidity", r.getHumidity()
+                                "ts", r.ts().toString(),
+                                "temperature", r.temperature(),
+                                "humidity", r.humidity()
                         )).collect(Collectors.toList()),
                         "horizon_minutes", 30
                 ));
@@ -102,7 +88,7 @@ public class AiClientService {
                     if (eta != null) prediction.setEtaBreach(Instant.parse(eta));
                     predictionRepo.save(prediction);
                     if (eta != null && probability.doubleValue() > 0.7) {
-                        shipments.warn(unit, readings.get(readings.size()-1).getId().getTs(), eta);
+                        shipments.warn(unit, readings.getLast().ts(), eta);
                     }
                     log.debug("Prediction saved for unit={} predictedTemp={}", unit.getUnitCode(),
                             prediction.getPredictedTemp());

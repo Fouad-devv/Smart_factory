@@ -13,12 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Comparator;
 
 @Service
 @RequiredArgsConstructor
 public class ShipmentMonitor {
     private final JdbcTemplate db;
     private final ObjectMapper mapper;
+    private final SensorRepository sensors;
     private final AlertRepository alerts;
     private final ExcursionRepository excursions;
     private final ColdUnitRepository units;
@@ -49,74 +52,135 @@ public class ShipmentMonitor {
         return values.isEmpty() ? mapper.createArrayNode() : parse(values.get(0));
     }
 
-    public boolean evaluate(ColdUnit unit, Reading reading, boolean fault) {
+    public void evaluate(ColdUnit unit, Sensor sample, Instant eventTime, Instant receipt, boolean compressorFault) {
         long id = unit.getId();
-        var rows = db.queryForList("""
-            SELECT *, coalesce(exposure_cargo,cargo)::text AS manifest FROM shipment_monitor
-            WHERE unit_id=? FOR UPDATE
+        db.update("INSERT INTO shipment_monitor(unit_id) VALUES (?) ON CONFLICT DO NOTHING", id);
+        var row = db.queryForMap("""
+            SELECT *,coalesce(exposure_cargo,cargo)::text AS manifest
+            FROM shipment_monitor WHERE unit_id=? FOR UPDATE
             """, id);
-        if (rows.isEmpty()) return false;
-        var row = rows.get(0);
-        var cargo = parse((String) row.get("manifest"));
-        if (cargo.size() != 1) return false;
-        var lot = cargo.get(0);
-        double temp = reading.getTemperature();
-        Instant now = reading.getId().getTs();
-        Timestamp last = (Timestamp) row.get("last_ts");
-        if (last != null && !now.isAfter(last.toInstant())) return true;
+        JsonNode cargo = parse((String) row.get("manifest"));
+        var last = (Timestamp) row.get("last_ts");
+        Instant now = last != null && last.toInstant().isAfter(eventTime) ? last.toInstant() : eventTime;
         Timestamp time = Timestamp.from(now);
         db.update("UPDATE shipment_monitor SET last_ts=? WHERE unit_id=?", time, id);
-        Timestamp since = (Timestamp) row.get("outside_since");
-        Long excursionId = (Long) row.get("excursion_id");
-        if (temp < lot.path("min_temp").asDouble() || temp > lot.path("max_temp").asDouble()) {
-            if (since == null) since = time;
-            double peak = row.get("peak") == null ? temp : Math.max(temp, (double) row.get("peak"));
-            double trough = row.get("trough") == null ? temp : Math.min(temp, (double) row.get("trough"));
-            db.update("""
-                UPDATE shipment_monitor SET exposure_cargo=coalesce(exposure_cargo,cargo),
-                outside_since=?,peak=?,trough=?,compressor_fault=compressor_fault OR ? WHERE unit_id=?
-                """, since, peak, trough, fault, id);
-            if (excursionId == null && Duration.between(since.toInstant(), now).toMinutes() >= lot.get("tolerance").asInt()) {
-                Excursion exc = excursions.save(Excursion.builder().unitId(id).status("open")
-                        .startTs(since.toInstant()).maxTemp(peak).minTemp(trough).build());
-                excursionId = exc.getId();
-                db.update("UPDATE shipment_monitor SET excursion_id=? WHERE unit_id=?", excursionId, id);
-                alert(unit, "TEMPERATURE_EXCURSION", "Shipment outside product limits", now, excursionId);
+
+        double target = unit.getTargetTemp() == null ? 4 : unit.getTargetTemp();
+        double low = unit.getProfileMin() == null ? target - 2 : unit.getProfileMin();
+        double high = unit.getProfileMax() == null ? target + 2 : unit.getProfileMax();
+        int tolerance = unit.getToleranceMinutes();
+        if (cargo.size() == 1) {
+            low = cargo.get(0).get("min_temp").asDouble();
+            high = cargo.get(0).get("max_temp").asDouble();
+            tolerance = cargo.get(0).get("tolerance").asInt();
+        }
+
+        var probes = sensors.findByUnit_Id(id);
+        for (Sensor probe : probes) {
+            boolean silent = !probe.getReceivedAt().plus(SensorReliability.SILENCE).isAfter(receipt)
+                    || (probe.getLastEvent() != null && !probe.getLastEvent().plus(SensorReliability.SILENCE).isAfter(now));
+            if (silent && !"OFFLINE".equals(probe.getHealth())) {
+                SensorReliability.invalidate(probe, "OFFLINE");
+                sensorAlert(unit, probe, "SENSOR_OFFLINE", now);
             }
-            if (excursionId != null) {
-                db.update("UPDATE excursion SET max_temp=?, min_temp=? WHERE id=?", peak, trough, excursionId);
-            }
-            status(unit, excursionId == null ? "AT_RISK" : "EXCURSION");
-        } else {
-            if (excursionId != null) {
-                db.update("UPDATE excursion SET status='closed',end_ts=?,duration_min=? WHERE id=?",
-                        time, Duration.between(since.toInstant(), now).toMinutes(), excursionId);
-                // Capture the affected stock and exposure curve in the same transaction as closure.
-                db.update("""
-                    INSERT INTO pending_odoo_action(action_type,status,payload)
-                    SELECT 'SHIPMENT_EXPOSURE','PENDING',jsonb_build_object(
-                        'excursion_id',e.id,'unit_code',u.unit_code,'cargo',m.exposure_cargo,
-                        'start',to_char(e.start_ts AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
-                        'end',to_char(e.end_ts AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
-                        'max_temp',e.max_temp,'compressor_fault',m.compressor_fault,
-                        'history',(SELECT jsonb_agg(jsonb_build_object('ts',ts,'temperature',temperature,
-                            'duration_minutes',extract(epoch FROM (next_ts-ts))/60) ORDER BY ts)
-                            FROM (SELECT ts,temperature,lead(ts,1,e.end_ts) OVER (ORDER BY ts) next_ts
-                                  FROM reading WHERE sensor_id=? AND ts BETWEEN e.start_ts AND e.end_ts) samples
-                            WHERE next_ts>ts))
-                    FROM excursion e JOIN cold_unit u ON u.id=e.unit_id
-                    JOIN shipment_monitor m ON m.unit_id=u.id WHERE e.id=?
-                    """, reading.getId().getSensorId(), excursionId);
-            }
-            if (since != null) {
+        }
+        if (sample != null && "VALID".equals(sample.getHealth())) trackBreach(sample, low, high);
+        List<Sensor> valid = probes.stream().filter(p -> "VALID".equals(p.getHealth())
+                && p.getAcceptedAt().plus(SensorReliability.SILENCE).isAfter(now)).toList();
+        if (valid.isEmpty()) {
+            status(unit, "OFFLINE");
+            return; // Absence of evidence cannot close an active excursion.
+        }
+
+        double mean = valid.stream().mapToDouble(Sensor::getLastTemp).average().orElseThrow();
+        double humidity = valid.stream().mapToDouble(Sensor::getLastHumidity).average().orElseThrow();
+        db.update("""
+            INSERT INTO unit_sample(unit_id,ts,temperature,humidity,valid_sensors) VALUES(?,?,?,?,?)
+            ON CONFLICT(unit_id,ts) DO UPDATE SET temperature=excluded.temperature,
+            humidity=excluded.humidity,valid_sensors=excluded.valid_sensors
+            """, id, time, mean, humidity, valid.size());
+
+        Long active = (Long) row.get("excursion_id");
+        var outside = valid.stream().filter(p -> p.getOutsideSince() != null).toList();
+        if (outside.isEmpty()) {
+            if (active != null) close(id, active, time, cargo.size() == 1);
+            if (row.get("outside_since") != null || active != null) {
                 db.update("""
                     UPDATE shipment_monitor SET exposure_cargo=NULL,outside_since=NULL,peak=NULL,trough=NULL,
                     compressor_fault=false,excursion_id=NULL,predictive_alert=false WHERE unit_id=?
                     """, id);
             }
-            status(unit, "ok");
+            status(unit, mean < low + 1 || mean > high - 1 ? "AT_RISK" : "ok");
+            return;
         }
-        return true;
+
+        Instant since = outside.stream().map(Sensor::getOutsideSince).min(Comparator.naturalOrder()).orElseThrow();
+        double peak = outside.stream().mapToDouble(Sensor::getOutsideMax).max().orElseThrow();
+        double trough = outside.stream().mapToDouble(Sensor::getOutsideMin).min().orElseThrow();
+        db.update("""
+            UPDATE shipment_monitor SET exposure_cargo=coalesce(exposure_cargo,cargo), outside_since=?,
+            peak=?,trough=?,compressor_fault=compressor_fault OR ? WHERE unit_id=?
+            """, Timestamp.from(since), peak, trough, compressorFault && sample != null, id);
+
+        // Only the offending probe's own accepted observations can satisfy its timer.
+        final Duration dwell = Duration.ofMinutes(tolerance);
+        var qualified = outside.stream().filter(p -> !p.getAcceptedAt().isBefore(p.getOutsideSince().plus(dwell)))
+                .min(Comparator.comparing(Sensor::getOutsideSince));
+        if (active == null && qualified.isPresent()) {
+            Sensor trigger = qualified.get();
+            var exc = excursions.save(Excursion.builder().unitId(id).status("open").startTs(trigger.getOutsideSince())
+                    .maxTemp(peak).minTemp(trough).build());
+            active = exc.getId();
+            db.update("UPDATE shipment_monitor SET excursion_id=? WHERE unit_id=?", active, id);
+            alert(unit, "TEMPERATURE_EXCURSION", "Temperature outside limits on " + trigger.getSensorCode(),
+                    now, active, trigger.getId());
+        }
+        if (active != null) {
+            db.update("UPDATE excursion SET max_temp=greatest(max_temp,?),min_temp=least(min_temp,?) WHERE id=?",
+                    peak, trough, active);
+        }
+        status(unit, active == null ? "AT_RISK" : "EXCURSION");
+    }
+
+    private void trackBreach(Sensor probe, double low, double high) {
+        double temp = probe.getLastTemp();
+        if (temp >= low && temp <= high) {
+            probe.clearBreach();
+        } else if (probe.getOutsideSince() == null) {
+            probe.setOutsideSince(probe.getAcceptedAt());
+            probe.setOutsideMin(temp);
+            probe.setOutsideMax(temp);
+        } else {
+            probe.setOutsideMin(Math.min(probe.getOutsideMin(), temp));
+            probe.setOutsideMax(Math.max(probe.getOutsideMax(), temp));
+        }
+    }
+
+    private void close(long unitId, long excursionId, Timestamp end, boolean hasCargo) {
+        db.update("""
+            UPDATE excursion SET status='closed',end_ts=?,duration_min=floor(extract(epoch FROM
+            (CAST(? AS timestamptz)-start_ts))/60)::int WHERE id=?
+            """, end, end, excursionId);
+        if (!hasCargo) return;
+        db.update("""
+            INSERT INTO pending_odoo_action(action_type,status,payload)
+            SELECT 'SHIPMENT_EXPOSURE','PENDING',jsonb_build_object(
+                'excursion_id',e.id,'unit_code',u.unit_code,'cargo',m.exposure_cargo,
+                'start',to_char(e.start_ts AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
+                'end',to_char(e.end_ts AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
+                'max_temp',e.max_temp,'compressor_fault',m.compressor_fault,
+                'history',(SELECT jsonb_agg(jsonb_build_object('ts',ts,'temperature',temperature,
+                    'duration_minutes',extract(epoch FROM (next_ts-ts))/60) ORDER BY ts)
+                    FROM (SELECT ts,temperature,lead(ts,1,e.end_ts) OVER (ORDER BY ts) next_ts
+                          FROM unit_sample WHERE unit_id=? AND ts BETWEEN e.start_ts AND e.end_ts) samples
+                    WHERE next_ts>ts))
+            FROM excursion e JOIN cold_unit u ON u.id=e.unit_id
+            JOIN shipment_monitor m ON m.unit_id=u.id WHERE e.id=?
+            """, unitId, excursionId);
+    }
+
+    public void sensorAlert(ColdUnit unit, Sensor sensor, String type, Instant time) {
+        alert(unit, type, sensor.getSensorCode() + " is " + sensor.getHealth(), time, null, sensor.getId());
     }
 
     @Transactional
@@ -125,7 +189,7 @@ public class ShipmentMonitor {
             UPDATE shipment_monitor SET predictive_alert=true WHERE unit_id=? AND NOT predictive_alert
             AND outside_since IS NULL AND last_ts>=? AND jsonb_array_length(cargo)=1
             """, unit.getId(), Timestamp.from(sample));
-        if (changed == 1) alert(unit, "PREDICTIVE", "Predicted threshold crossing at " + eta, sample, null);
+        if (changed == 1) alert(unit, "PREDICTIVE", "Predicted threshold crossing at " + eta, sample, null, null);
     }
 
     private void status(ColdUnit unit, String status) {
@@ -135,10 +199,10 @@ public class ShipmentMonitor {
         publisher.publishUnitStatus(unit.getId(), status);
     }
 
-    private void alert(ColdUnit unit, String type, String message, Instant time, Long excursionId) {
+    private void alert(ColdUnit unit, String type, String message, Instant time, Long excursionId, Long sensorId) {
         Alert alert = alerts.save(Alert.builder().unitId(unit.getId()).unitCode(unit.getUnitCode())
                 .alertType(type).severity("HIGH").message(unit.getUnitCode() + ": " + message)
-                .ts(time).excursionId(excursionId).acknowledged(false).build());
+                .ts(time).sensorId(sensorId).excursionId(excursionId).acknowledged(false).build());
         db.update("""
             INSERT INTO alert_delivery(alert_id,token_id)
             SELECT ?,id FROM push_token WHERE quality_manager OR ?=ANY(assigned_units)

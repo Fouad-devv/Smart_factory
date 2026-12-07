@@ -48,6 +48,13 @@ export interface Reading {
   humidity: number;
 }
 
+export interface UnitSample {
+  ts: number;
+  temperature: number;
+  humidity: number;
+  validSensors: number;
+}
+
 export interface Prediction {
   id: number;
   unitId: number;

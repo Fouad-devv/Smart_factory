@@ -31,6 +31,31 @@ public class Sensor {
     @Column(name = "sensor_type")
     private String sensorType;
 
+    private double calibrationOffset;
+    @Builder.Default
+    private String health = "UNKNOWN";
+    @Builder.Default
+    private java.time.Instant receivedAt = java.time.Instant.now();
+    private java.time.Instant lastEvent;
+    private java.time.Instant acceptedAt;
+    private Double lastTemp;
+    private Double lastHumidity;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Double candidateTemp;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.time.Instant outsideSince;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Double outsideMin;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Double outsideMax;
+
+    public void clearBreach() {
+        outsideSince = null;
+        outsideMin = null;
+        outsideMax = null;
+    }
+
     @ManyToOne
     @JoinColumn(name = "unit_id")
     private ColdUnit unit;

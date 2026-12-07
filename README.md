@@ -165,6 +165,24 @@ The regular simulator uses wall-clock time. Restore cooling early with `DELETE /
 
 This workflow covers one monitored lot and sensor on the truck. Core snapshots the cargo at the first out-of-range sample and retains it through an ERP outage. On closure, a durable job calculates shelf-life loss and records the excursion, stock transfer and maintenance request together in one Odoo transaction. Replaying the job uses the original excursion reference.
 
+## CF-A sensor reliability
+
+CF-A and CF-B each have two simulated probes. CF-A uses `SEN-100` and `SEN-CF-A-2`. Both vaccine rooms default to 2–8 °C with a 15-minute tolerance. A synchronized single-lot Odoo profile takes precedence. Existing sensor and room IDs retain their historical readings.
+
+Core adds the configured offset to each temperature before storage and threshold evaluation. Administrators can set an offset with `PUT /api/v1/admin/sensors/{sensorCode}/calibration` and a JSON body such as `{"offsetC":1.0}`. Changes apply to future observations. The unit sensor endpoint exposes calibration, health, and last accepted temperature for each probe.
+
+A jump of at least 4 °C within a minute is withheld. For longer intervals the jump threshold scales at 4 °C/minute. A subsequent reading within 1 °C of the candidate can establish a real change. Explicit fault diagnostics, impossible values (outside −80 to 80 °C or 0 to 100% humidity), and inconsistent consecutive jumps mark a probe faulty. Duplicate or older timestamps from the same probe cannot update its state. A watchdog checks every five seconds and marks probes offline after five minutes of silence, even when the entire room stops transmitting. Accepted telemetry restores the probe with a fresh timer after a gap.
+
+One valid probe must itself remain out of range for the full tolerance before an excursion opens. Another probe's timer cannot contribute. Recovery requires at least one valid probe and all valid probes in range. With no valid measurements, an existing excursion stays open. The web and mobile unit charts and the forecast service use the valid-probe mean. Per-probe calibrated readings remain available at `/api/v1/readings`.
+
+Run the T-03 and two-probe CF-A acceptance tests together from the repository root.
+
+```sh
+python3 scripts/t03/acceptance.py --with-cfa
+```
+
+The CF-A test uses the real broker and authenticated gateway. It checks calibration, replay, spikes, independent timers, acknowledgment, restart, and recovery. Its final silence check waits five real minutes with the simulator stopped.
+
 ## Keycloak Setup
 
 Keycloak is pre-configured with the `coldchain` realm on first boot.

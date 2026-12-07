@@ -101,15 +101,15 @@ export default function UnitDetailPage() {
     if (!readings) return [];
     return readings
       .slice()
-      .sort((a, b) => a.id.ts - b.id.ts)
+      .sort((a, b) => a.ts - b.ts)
       .map(r => ({
-        time: formatAxisTime(r.id.ts),
+        time: formatAxisTime(r.ts),
         temp: r.temperature,
       }));
   }, [readings]);
 
   const latestReading = readings && readings.length > 0
-    ? readings.reduce((a, b) => (a.id.ts > b.id.ts ? a : b))
+    ? readings.reduce((a, b) => (a.ts > b.ts ? a : b))
     : null;
 
   const latestPrediction =
@@ -173,7 +173,7 @@ export default function UnitDetailPage() {
                 {latestReading && (
                   <span className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
                     <Clock className="w-3.5 h-3.5" />
-                    Updated {fromNow(latestReading.id.ts)}
+                    Updated {fromNow(latestReading.ts)}
                   </span>
                 )}
               </div>
@@ -346,7 +346,7 @@ export default function UnitDetailPage() {
                   </div>
                 )}
                 <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-500">
-                  {formatAbsolute(latestReading.id.ts)}
+                  {formatAbsolute(latestReading.ts)}
                 </p>
               </div>
             ) : (

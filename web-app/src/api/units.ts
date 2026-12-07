@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { ColdUnit, Reading, Prediction } from '../types';
+import type { ColdUnit, UnitSample, Prediction } from '../types';
 
 export async function fetchUnits(): Promise<ColdUnit[]> {
   const { data } = await apiClient.get('/api/v1/units');
@@ -15,10 +15,10 @@ export async function fetchReadings(
   unitId: number | string,
   since?: string,
   limit = 200
-): Promise<Reading[]> {
-  const params: Record<string, string | number> = { unit_id: unitId, limit };
+): Promise<UnitSample[]> {
+  const params: Record<string, string | number> = { limit };
   if (since) params['since'] = since;
-  const { data } = await apiClient.get<Reading[]>('/api/v1/readings', { params });
+  const { data } = await apiClient.get<UnitSample[]>(`/api/v1/units/${unitId}/samples`, { params });
   return data;
 }
 

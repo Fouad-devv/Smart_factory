@@ -67,7 +67,8 @@ class UnitPhysics:
             if self.stuck_value is None:
                 self.stuck_value = self.current_temp
             reported_temp = self.stuck_value
-        elif self.failure == FailureScenario.SENSOR_SPIKE:
+        elif self.failure == FailureScenario.SENSOR_SPIKE and self.failure_remaining_steps % 4 == 1:
+            # Leave normal samples between spikes so the scenario models isolated bad measurements.
             reported_temp = self.current_temp + np.random.choice([-1, 1]) * np.random.uniform(5, 15)
         else:
             reported_temp = self.current_temp
@@ -99,8 +100,8 @@ class UnitPhysics:
 # 7 cold units across 2 sites
 def create_default_units() -> list[UnitPhysics]:
     return [
-        UnitPhysics("UNIT-001", "site-casablanca", target_temp=4.0,  k_froid=0.18),
-        UnitPhysics("UNIT-002", "site-casablanca", target_temp=4.0,  k_froid=0.15),
+        UnitPhysics("CF-A", "site-casablanca", target_temp=5.0, k_froid=0.30),
+        UnitPhysics("CF-B", "site-casablanca", target_temp=5.0, k_froid=0.30),
         UnitPhysics("UNIT-003", "site-casablanca", target_temp=-18.0, k_froid=0.12, ambient_temp=22.0),
         UnitPhysics("UNIT-004", "site-casablanca", target_temp=15.0, k_froid=0.10),
         UnitPhysics("UNIT-005", "site-rabat",      target_temp=4.0,  k_froid=0.17),

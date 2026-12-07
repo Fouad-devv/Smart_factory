@@ -38,6 +38,8 @@ public class Alert {
     @Column(name = "excursion_id")
     private Long excursionId;
 
+    private Long sensorId;
+
     private String severity;
 
     private String message;

@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRoute } from '@react-navigation/native';
 import dayjs from 'dayjs';
 import { unitsApi } from '../services/api';
-import type { Prediction, Reading } from '../types';
+import type { Prediction, UnitSample } from '../types';
 
 // ── Inline SVG temperature chart ───────────────────────────────
 
@@ -119,7 +119,7 @@ export default function UnitDetailScreen() {
     refetchInterval: 10_000,
   });
 
-  const { data: readings = [], isLoading: readingsLoading } = useQuery<Reading[]>({
+  const { data: readings = [], isLoading: readingsLoading } = useQuery<UnitSample[]>({
     queryKey: ['readings', unitId],
     queryFn:  () => unitsApi.readings(unitId, 6),
     refetchInterval: 30_000,
@@ -144,8 +144,8 @@ export default function UnitDetailScreen() {
 
   const chartData = readings
     .slice()
-    .sort((a, b) => a.id.ts - b.id.ts)
-    .map(r => ({ x: dayjs(r.id.ts * 1000).toDate(), y: r.temperature }));
+    .sort((a, b) => a.ts - b.ts)
+    .map(r => ({ x: dayjs(r.ts * 1000).toDate(), y: r.temperature }));
 
   const pred30 = predictions.find((p: Prediction) => p.horizon === 30);
 
@@ -193,7 +193,7 @@ export default function UnitDetailScreen() {
         <Row label="Humidity"
              value={latest?.humidity != null ? `${latest.humidity.toFixed(0)} %` : '—'} />
         <Row label="Last reading"
-             value={latest?.id?.ts ? dayjs(latest.id.ts * 1000).format('HH:mm:ss') : '—'} />
+             value={latest?.ts ? dayjs(latest.ts * 1000).format('HH:mm:ss') : '—'} />
         <Row label="Unit type" value={unit.unitType ?? '—'} />
         <Row label="Target temp" value={unit.targetTemp != null ? `${unit.targetTemp} °C` : '—'} />
       </View>

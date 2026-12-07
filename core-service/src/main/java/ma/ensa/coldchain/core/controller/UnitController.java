@@ -25,8 +25,20 @@ public class UnitController {
     private final SensorRepository sensorRepository;
     private final ma.ensa.coldchain.core.service.ShipmentMonitor shipments;
 
+    private final ma.ensa.coldchain.core.repository.UnitSampleRepository samples;
+
+    @GetMapping("/{id}/samples")
+    public List<ma.ensa.coldchain.core.repository.UnitSampleRepository.Sample> samples(@PathVariable long id,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="100") int limit,
+            @org.springframework.web.bind.annotation.RequestParam(required=false) java.time.Instant since) {
+        return samples.recent(id, since == null ? java.time.Instant.now().minusSeconds(21600) : since,
+                Math.max(1, Math.min(limit, 5000)));
+    }
+
     private ColdUnit withBounds(ColdUnit unit) {
         var cargo = shipments.cargo(unit.getId());
+        unit.setMinTemp(unit.getProfileMin());
+        unit.setMaxTemp(unit.getProfileMax());
         if (cargo.size() == 1) {
             unit.setMinTemp(cargo.get(0).get("min_temp").asDouble());
             unit.setMaxTemp(cargo.get(0).get("max_temp").asDouble());

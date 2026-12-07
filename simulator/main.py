@@ -63,19 +63,28 @@ def publish_loop():
         event_time = epoch + timedelta(seconds=step * step_seconds)
         step += 1
         for unit_code, unit in units.items():
-            fault = unit.failure == FailureScenario.COMPRESSOR_FAILURE
+            scenario = unit.failure
+            fault = scenario == FailureScenario.COMPRESSOR_FAILURE
             reading = unit.step(dt_minutes=step_seconds / 60.0)
+            if scenario == FailureScenario.POWER_CUT:
+                continue
             payload = {
                 "sensor_id": f"SEN-{sensor_counter[unit_code]:03d}",
                 "temperature": reading["temperature"],
                 "humidity": reading["humidity"],
                 "timestamp": event_time.isoformat(),
                 "compressor_fault": fault,
+                "sensor_fault": scenario == FailureScenario.SENSOR_STUCK,
                 "unit_code": unit_code,
                 "site": unit.site
             }
             topic = f"coldchain/{unit.site}/{unit_code}/telemetry"
-            result = client.publish(topic, json.dumps(payload), qos=1)
+            client.publish(topic, json.dumps(payload), qos=1)
+            if unit_code in ("CF-A", "CF-B"):
+                # Both probes observe the same room. Sensor-only failures affect the primary.
+                secondary = dict(payload, sensor_id=f"SEN-{unit_code}-2",
+                                 temperature=round(reading["actual_temp"] + 0.1, 2), sensor_fault=False)
+                client.publish(topic, json.dumps(secondary), qos=1)
             print(f"[SIM] {topic} → {reading['temperature']}°C (actual: {reading['actual_temp']}°C)")
 
         time.sleep(publish_interval)

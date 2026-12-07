@@ -128,11 +128,11 @@ function UnitCard({ unit }: { unit: ColdUnit }) {
   });
 
   const latestReading = readings && readings.length > 0
-    ? readings.reduce((a, b) => (a.id.ts > b.id.ts ? a : b))
+    ? readings.reduce((a, b) => (a.ts > b.ts ? a : b))
     : null;
 
   const latestTemp = latestReading?.temperature ?? null;
-  const latestTs = latestReading?.id.ts ?? null;
+  const latestTs = latestReading?.ts ?? null;
 
   const UnitIcon = LUCIDE_UNIT_ICONS[unitTypeLucideIcon(unit.unitType)] ?? Box;
 
