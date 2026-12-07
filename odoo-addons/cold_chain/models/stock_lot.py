@@ -1,4 +1,6 @@
+from datetime import timedelta
 from odoo import models, fields, api
+from odoo.exceptions import UserError
 
 
 class StockLot(models.Model):
@@ -61,6 +63,38 @@ class StockLot(models.Model):
             'view_mode': 'list,form',
             'domain': [('lot_ids', 'in', self.ids)],
         }
+
+    def write(self, values):
+        decision = values.get('quality_status')
+        if decision not in ('released', 'rejected'):
+            return super().write(values)
+        for lot in self:
+            exposures = lot.excursion_ids.filtered('monitoring_ref').sorted('end', reverse=True)
+            if not exposures or lot.quality_status == decision:
+                continue
+            if lot.quality_status != 'in_review':
+                raise UserError('Only a quarantined shipment may receive a new disposition')
+            quarantine = self.env.ref('cold_chain.location_quarantine')
+            quants = self.env['stock.quant'].search([
+                ('lot_id', '=', lot.id), ('location_id', '=', quarantine.id), ('quantity', '>', 0)])
+            if not quants:
+                raise UserError('Quarantined stock is missing')
+            for quant in quants:
+                if decision == 'rejected':
+                    scrap = self.env['stock.scrap'].create({
+                        'product_id': lot.product_id.id, 'lot_id': lot.id, 'location_id': quarantine.id,
+                        'scrap_qty': quant.quantity, 'product_uom_id': lot.product_id.uom_id.id,
+                        'origin': exposures[0].name})
+                    scrap.action_validate()
+                else:
+                    warehouse = self.env['stock.warehouse'].search([('company_id', '=', lot.company_id.id)], limit=1)
+                    if not warehouse:
+                        raise UserError('No warehouse for the released lot')
+                    self.env['cold.excursion']._move_lot(
+                        lot, quant.quantity, quarantine, warehouse.lot_stock_id, exposures[0].name + ' release')
+            if decision == 'released' and lot.expiration_date:
+                lot.expiration_date -= timedelta(hours=exposures[0].shelf_life_lost_h)
+        return super().write(values)
 
     def action_release(self):
         self.ensure_one()

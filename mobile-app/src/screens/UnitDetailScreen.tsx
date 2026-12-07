@@ -137,8 +137,8 @@ export default function UnitDetailScreen() {
 
   if (!unit) return <Text style={styles.error}>Unit not found.</Text>;
 
-  const tMin = (unit.targetTemp ?? 4) - 2;
-  const tMax = (unit.targetTemp ?? 4) + 2;
+  const tMin = unit.minTemp ?? ((unit.targetTemp ?? 4) - 2);
+  const tMax = unit.maxTemp ?? ((unit.targetTemp ?? 4) + 2);
 
   const latest = readings[0];
 

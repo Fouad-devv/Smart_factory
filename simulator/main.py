@@ -3,7 +3,7 @@ import json
 import os
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 import paho.mqtt.client as mqtt
@@ -13,6 +13,11 @@ from pydantic import BaseModel
 from physics import UnitPhysics, FailureScenario, create_default_units
 
 app = FastAPI(title="Cold Chain Simulator", version="1.0.0")
+
+# Deterministic sensor noise for repeatable acceptance tests.
+if os.getenv("SIMULATOR_SEED"):
+    import numpy as np
+    np.random.seed(int(os.environ["SIMULATOR_SEED"]))
 
 # Global state
 units: Dict[str, UnitPhysics] = {u.unit_code: u for u in create_default_units()}
@@ -50,14 +55,22 @@ def publish_loop():
     sensor_counter = {code: 100 + i for i, code in enumerate(units)}  # fake sensor IDs
     connect_mqtt()
 
+    step_seconds = int(os.getenv("SIMULATION_STEP_SECONDS", str(publish_interval)))
+    # Test runs may accelerate physics and event time together.
+    epoch = datetime.now(timezone.utc)
+    step = 0
     while True:
+        event_time = epoch + timedelta(seconds=step * step_seconds)
+        step += 1
         for unit_code, unit in units.items():
-            reading = unit.step(dt_minutes=publish_interval / 60.0)
+            fault = unit.failure == FailureScenario.COMPRESSOR_FAILURE
+            reading = unit.step(dt_minutes=step_seconds / 60.0)
             payload = {
                 "sensor_id": f"SEN-{sensor_counter[unit_code]:03d}",
                 "temperature": reading["temperature"],
                 "humidity": reading["humidity"],
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": event_time.isoformat(),
+                "compressor_fault": fault,
                 "unit_code": unit_code,
                 "site": unit.site
             }

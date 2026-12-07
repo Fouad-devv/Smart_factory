@@ -75,7 +75,7 @@ export default function UnitsScreen() {
       data={units}
       keyExtractor={u => String(u.id)}
       contentContainerStyle={styles.list}
-      refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} tintColor={BRAND} />}
+      refreshControl={<RefreshControl refreshing={isLoading} onRefresh={async () => { await refetch(); }} tintColor={BRAND} />}
       renderItem={({ item }) => (
         <UnitRow
           unit={item}

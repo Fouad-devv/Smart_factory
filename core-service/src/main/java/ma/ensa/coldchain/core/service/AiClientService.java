@@ -16,6 +16,9 @@ import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -24,6 +27,7 @@ import java.util.stream.Collectors;
 @Service
 public class AiClientService {
 
+    private final ShipmentMonitor shipments;
     private final RestTemplate restTemplate;
     private final String aiBaseUrl;
     private final ColdUnitRepository unitRepo;
@@ -32,12 +36,13 @@ public class AiClientService {
     private final PredictionRepository predictionRepo;
 
     public AiClientService(
-            RestTemplate restTemplate,
+            ShipmentMonitor shipments, RestTemplate restTemplate,
             @Value("${ai.base-url}") String aiBaseUrl,
             ColdUnitRepository unitRepo,
             SensorRepository sensorRepo,
             ReadingRepository readingRepo,
             PredictionRepository predictionRepo) {
+        this.shipments = shipments;
         this.restTemplate = restTemplate;
         this.aiBaseUrl = aiBaseUrl;
         this.unitRepo = unitRepo;
@@ -46,7 +51,7 @@ public class AiClientService {
         this.predictionRepo = predictionRepo;
     }
 
-    @Scheduled(fixedDelay = 60_000)
+    @Scheduled(fixedDelayString = "${forecast.interval-ms:60000}")
     public void runPredictions() {
         List<ColdUnit> units = unitRepo.findAll();
         for (ColdUnit unit : units) {
@@ -61,7 +66,9 @@ public class AiClientService {
                 List<Reading> readings = readingRepo.findRecentBySensorIds(sensorIds, since);
                 if (readings.isEmpty()) continue;
 
-                Map<String, Object> request = Map.of(
+                readings = new ArrayList<>(readings.subList(0, Math.min(60, readings.size())));
+                Collections.reverse(readings);
+                Map<String, Object> request = new HashMap<>(Map.of(
                         "unit_id", String.valueOf(unit.getId()),
                         "unit_code", unit.getUnitCode(),
                         "readings", readings.stream().map(r -> Map.of(
@@ -70,7 +77,12 @@ public class AiClientService {
                                 "humidity", r.getHumidity()
                         )).collect(Collectors.toList()),
                         "horizon_minutes", 30
-                );
+                ));
+                var cargo = shipments.cargo(unit.getId());
+                if (cargo.size() == 1) {
+                    request.put("min_temp", cargo.get(0).get("min_temp").asDouble());
+                    request.put("max_temp", cargo.get(0).get("max_temp").asDouble());
+                }
 
                 @SuppressWarnings("rawtypes")
                 Map response = restTemplate.postForObject(
@@ -84,7 +96,14 @@ public class AiClientService {
                             .predictedTemp(((Number) response.get("predicted_temperature")).doubleValue())
                             .confidence(((Number) response.getOrDefault("confidence", 0.9)).doubleValue())
                             .build();
+                    Number probability = (Number) response.get("breach_probability");
+                    String eta = (String) response.get("eta_breach");
+                    prediction.setBreachProbability(probability == null ? null : probability.doubleValue());
+                    if (eta != null) prediction.setEtaBreach(Instant.parse(eta));
                     predictionRepo.save(prediction);
+                    if (eta != null && probability.doubleValue() > 0.7) {
+                        shipments.warn(unit, readings.get(readings.size()-1).getId().getTs(), eta);
+                    }
                     log.debug("Prediction saved for unit={} predictedTemp={}", unit.getUnitCode(),
                             prediction.getPredictedTemp());
                 }

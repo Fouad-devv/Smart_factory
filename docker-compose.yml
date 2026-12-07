@@ -117,6 +117,9 @@ services:
     container_name: coldchain-odoo
     restart: unless-stopped
     environment:
+      ODOO_DB_NAME: ${ODOO_DB_NAME:-odoo_db}
+      ODOO_TECH_USER: ${ODOO_TECH_USER}
+      ODOO_TECH_PASSWORD: ${ODOO_TECH_PASSWORD}
       HOST: postgres
       PORT: 5432
       USER: ${POSTGRES_USER}
@@ -214,8 +217,8 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY}
       MAIL_FROM: gadgetsh99@gmail.com
       APP_URL: http://${HOST_IP:-localhost}:3000
-    ports:
-      - "8081:8081"
+    expose:
+      - "8081"
     networks:
       - coldchain-net
     depends_on:
@@ -244,7 +247,7 @@ services:
     environment:
       ODOO_HOST: ${ODOO_HOST:-odoo}
       ODOO_PORT: ${ODOO_PORT:-8069}
-      ODOO_DB: ${ODOO_DB_NAME:-odoo}
+      ODOO_DB: ${ODOO_DB_NAME:-odoo_db}
       ODOO_USER: ${ODOO_TECH_USER}
       ODOO_PASSWORD: ${ODOO_TECH_PASSWORD}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${COLDCHAIN_DB:-coldchain_db}
@@ -252,10 +255,12 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       CORE_HOST: ${CORE_HOST:-core}
       CORE_PORT: ${CORE_PORT:-8081}
-      SPRING_FLYWAY_BASELINE_ON_MIGRATE: "true"
+      SPRING_FLYWAY_ENABLED: "false"  # Core owns the shared schema.
     networks:
       - coldchain-net
     depends_on:
+      core:
+        condition: service_healthy
       odoo:
         condition: service_healthy
       postgres:

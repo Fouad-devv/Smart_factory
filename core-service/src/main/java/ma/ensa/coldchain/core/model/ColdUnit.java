@@ -38,6 +38,12 @@ public class ColdUnit {
     @Column(name = "unit_type")
     private String unitType;
 
+    @jakarta.persistence.Transient
+    private Double minTemp;
+
+    @jakarta.persistence.Transient
+    private Double maxTemp;
+
     @Column(name = "target_temp")
     private Double targetTemp;
 

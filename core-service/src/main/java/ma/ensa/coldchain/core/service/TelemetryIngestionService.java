@@ -27,6 +27,7 @@ public class TelemetryIngestionService {
     private final SensorRepository sensorRepository;
     private final ColdUnitRepository coldUnitRepository;
     private final ReadingRepository readingRepository;
+    private final ShipmentMonitor shipments;
     private final AlertRuleService alertRuleService;
     private final StompEventPublisher stompEventPublisher;
     private final ObjectMapper objectMapper;
@@ -56,6 +57,10 @@ public class TelemetryIngestionService {
             JsonNode json = objectMapper.readTree(payload);
 
             String sensorCode = json.path("sensor_id").asText();
+            if (sensorCode.isBlank() || !json.path("temperature").isNumber()) {
+                log.warn("Missing sensor or temperature on {}", topic);
+                return;
+            }
             double temperature = json.path("temperature").asDouble();
             double humidity = json.path("humidity").asDouble(0.0);
 
@@ -93,17 +98,20 @@ public class TelemetryIngestionService {
                     .temperature(temperature)
                     .humidity(humidity)
                     .build();
-            readingRepository.save(reading);
+            if (readingRepository.existsById(readingId)) return;
+            readingRepository.saveAndFlush(reading);
             log.debug("Persisted reading sensorId={} ts={} temp={} hum={}", sensor.getId(), ts, temperature, humidity);
 
             // Push reading via WebSocket
             if (unit != null) {
                 stompEventPublisher.publishReading(unit.getId(), reading);
                 // Evaluate alert rules
-                alertRuleService.evaluate(unit, reading);
+                if (!shipments.evaluate(unit, reading, json.path("compressor_fault").asBoolean(false))) {
+                    alertRuleService.evaluate(unit, reading);
+                }
             }
 
-        } catch (Exception e) {
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | java.time.format.DateTimeParseException e) {
             log.error("Failed to process MQTT message on topic={}: {}", topic, e.getMessage(), e);
         }
     }

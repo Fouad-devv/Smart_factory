@@ -37,7 +37,10 @@ public class OdooJsonRpcClient {
             @Value("${odoo.port}") int port,
             ObjectMapper mapper) {
         this.mapper = mapper;
-        this.restClient = RestClient.builder()
+        var transport = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        transport.setConnectTimeout(2000);
+        transport.setReadTimeout(5000);
+        this.restClient = RestClient.builder().requestFactory(transport)
             .baseUrl("http://" + host + ":" + port)
             .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
             .build();

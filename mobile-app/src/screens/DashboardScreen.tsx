@@ -179,7 +179,7 @@ export default function DashboardScreen() {
     units.forEach(unit => {
       wsClient.onUnitUpdate(unit.id, updated => {
         queryClient.setQueryData<ColdUnit[]>(['units'], prev =>
-          prev?.map(u => (u.id === updated.id ? updated : u))
+          prev?.map(u => (u.id === unit.id ? { ...u, status: updated.status } : u))
         );
       });
     });
@@ -205,7 +205,7 @@ export default function DashboardScreen() {
     <ScrollView
       style={styles.root}
       contentContainerStyle={styles.container}
-      refreshControl={<RefreshControl refreshing={unitsLoading} onRefresh={refetch} tintColor={BRAND} />}
+      refreshControl={<RefreshControl refreshing={unitsLoading} onRefresh={async () => { await refetch(); }} tintColor={BRAND} />}
       showsVerticalScrollIndicator={false}
     >
       {/* KPI strip */}

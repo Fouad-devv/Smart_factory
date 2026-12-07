@@ -105,5 +105,5 @@ def create_default_units() -> list[UnitPhysics]:
         UnitPhysics("UNIT-004", "site-casablanca", target_temp=15.0, k_froid=0.10),
         UnitPhysics("UNIT-005", "site-rabat",      target_temp=4.0,  k_froid=0.17),
         UnitPhysics("UNIT-006", "site-rabat",      target_temp=-18.0, k_froid=0.11, ambient_temp=22.0),
-        UnitPhysics("UNIT-007", "site-rabat",      target_temp=4.0,  k_froid=0.16),
+        UnitPhysics("T-03", "casa", target_temp=5.0, current_temp=6.0, k_froid=0.30),
     ]

@@ -1,0 +1,60 @@
+# Test project only. Docker allocates free loopback ports.
+services:
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+  redis:
+    container_name: !reset null
+  mosquitto:
+    container_name: !reset null
+    ports: !reset []
+    volumes:
+      - test-broker-data:/mosquitto/data
+      - test-broker-log:/mosquitto/log
+  keycloak:
+    container_name: !reset null
+    ports: !override ["127.0.0.1::8180"]
+    environment:
+      KC_HOSTNAME: localhost
+  core:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      FORECAST_INTERVAL_MS: 2000
+      EXPO_PUSH_URL: http://push-sink:9000
+  simulator:
+    container_name: !reset null
+    ports: !override ["127.0.0.1::8001"]
+    environment:
+      SIMULATOR_SEED: 2045
+      PUBLISH_INTERVAL_SECONDS: 1
+      SIMULATION_STEP_SECONDS: 30
+  gateway:
+    container_name: !reset null
+    ports: !override ["127.0.0.1::8080"]
+  odoo:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      ODOO_DB_NAME: odoo_db
+  odoo-sync:
+    container_name: !reset null
+    environment:
+      ODOO_DB: odoo_db
+      OUTBOX_PROCESSOR_RETRY_UNIT_SECONDS: 2
+      REFERENCE_SYNC_MS: 3000
+      OUTBOX_PROCESSOR_FIXED_RATE_MS: 2000
+  ai:
+    container_name: !reset null
+    environment:
+      OMP_NUM_THREADS: 1
+  push-sink:
+    image: python:3.11-slim
+    command: ["python", "-u", "/test/push_sink.py"]
+    volumes:
+      - ./scripts/t03:/test:ro
+    networks: [coldchain-net]
+volumes:
+  test-broker-data:
+  test-broker-log:
+

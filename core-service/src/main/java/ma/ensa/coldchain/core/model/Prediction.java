@@ -21,6 +21,9 @@ import java.time.Instant;
 @Builder
 public class Prediction {
 
+    private Double breachProbability;
+    private Instant etaBreach;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

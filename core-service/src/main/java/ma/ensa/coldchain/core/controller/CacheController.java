@@ -21,6 +21,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CacheController {
 
+    private final ma.ensa.coldchain.core.service.ShipmentMonitor shipments;
+
+    @PutMapping("/shipments")
+    public ResponseEntity<Void> updateShipments(@RequestBody com.fasterxml.jackson.databind.JsonNode manifest) {
+        shipments.refresh(manifest);
+        return ResponseEntity.noContent().build();
+    }
+
     private final ReferenceCacheService referenceCacheService;
 
     /**

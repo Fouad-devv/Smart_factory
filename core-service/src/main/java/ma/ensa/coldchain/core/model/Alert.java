@@ -35,6 +35,9 @@ public class Alert {
     @Column(name = "alert_type")
     private String alertType;
 
+    @Column(name = "excursion_id")
+    private Long excursionId;
+
     private String severity;
 
     private String message;

@@ -29,6 +29,14 @@ public class OdooSyncService {
      * Fetch all products that have temperature thresholds configured.
      * Returns list of {id, name, temp_min, temp_max, max_excursion_min, q10_factor}.
      */
+    public JsonNode shipmentManifest() {
+        return rpc.callModel("cold.excursion", "monitoring_manifest", List.of(), Map.of());
+    }
+
+    public int applyShipmentExposure(Map<String, Object> event) {
+        return rpc.callModel("cold.excursion", "apply_shipment_exposure", List.of(event), Map.of()).asInt();
+    }
+
     public List<Map<String, Object>> fetchThresholdProfiles() {
         JsonNode rows = rpc.searchRead(
             "product.template",
@@ -179,11 +187,22 @@ public class OdooSyncService {
             "stock.lot",
             List.of(List.of("name", "=", lotName)),
             List.of("id", "name", "product_id",
-                    "quality_status", "location_id", "excursion_count")
+                    "quality_status", "location_id", "expiration_date", "excursion_count")
         );
         if (rows == null || rows.isEmpty()) return null;
         List<Map<String, Object>> list = jsonArrayToList(rows);
-        return list.isEmpty() ? null : list.get(0);
+        if (list.isEmpty()) return null;
+        Map<String, Object> lot = list.get(0);
+        lot.put("qualityStatus", lot.get("quality_status"));
+        lot.put("productName", displayName(lot.get("product_id")));
+        lot.put("locationCode", displayName(lot.get("location_id")));
+        lot.put("expirationDate", lot.get("expiration_date") instanceof String date ? date : null);
+        lot.put("excursionCount", lot.get("excursion_count"));
+        return lot;
+    }
+
+    private String displayName(Object relation) {
+        return relation instanceof List<?> pair && pair.size() > 1 ? String.valueOf(pair.get(1)) : "";
     }
 
     // ── Helpers ───────────────────────────────────────────────

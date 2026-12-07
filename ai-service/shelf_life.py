@@ -55,7 +55,7 @@ def estimate_shelf_life(
     # Equivalent time at nominal conditions
     effective_days_consumed = (total_time_hours / 24.0) * relative_rate
 
-    shelf_life_lost = round(effective_days_consumed - (total_time_hours / 24.0), 2)
+    shelf_life_lost = round(effective_days_consumed - (total_time_hours / 24.0), 6)
     shelf_life_lost = max(0.0, shelf_life_lost)
 
     remaining = max(0.0, nominal_shelf_life_days - effective_days_consumed)

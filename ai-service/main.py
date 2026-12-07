@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from breach import estimate_breach
 from anomaly import AnomalyDetector
 from predictor import TemperaturePredictor
 from shelf_life import estimate_shelf_life
@@ -72,10 +73,14 @@ class PredictTemperatureRequest(BaseModel):
     unit_id: str
     unit_code: str
     readings: List[TemperatureReading] = Field(..., min_length=1)
+    min_temp: Optional[float] = None
+    max_temp: Optional[float] = None
     horizon_minutes: int = Field(30, ge=1, le=1440)
 
 
 class PredictTemperatureResponse(BaseModel):
+    breach_probability: float = 0.0
+    eta_breach: Optional[str] = None
     predicted_temperature: float
     confidence: float
     model_used: str
@@ -189,6 +194,8 @@ async def predict_temperature(request: PredictTemperatureRequest) -> PredictTemp
         readings=rd,
         horizon_minutes=request.horizon_minutes,
     )
+    if request.min_temp is not None and request.max_temp is not None:
+        result.update(estimate_breach(rd, request.min_temp, request.max_temp, request.horizon_minutes))
     return PredictTemperatureResponse(
         **result,
         horizon_minutes=request.horizon_minutes,

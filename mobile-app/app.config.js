@@ -16,15 +16,17 @@ export default {
       permissions: ['CAMERA', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE'],
     },
     plugins: [
+      'expo-notifications',
       ['expo-camera', { cameraPermission: 'Allow Cold Chain to scan lot QR codes.' }],
     ],
     scheme: 'coldchain',
     extra: {
+      ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
       keycloakUrl:    `http://${ip}:8180`,
       keycloakRealm:  'coldchain',
       keycloakClientId: 'mobile-app',
       apiBaseUrl:     `http://${ip}:8088`,
-      wsUrl:          `ws://${ip}:8088/ws`,
+      wsUrl:          `ws://${ip}:8088/ws/websocket`,
     },
   },
 };

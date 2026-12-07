@@ -2,6 +2,7 @@ package ma.ensa.coldchain.odoosync.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import ma.ensa.coldchain.odoosync.model.PendingOdooAction;
 import ma.ensa.coldchain.odoosync.model.PendingOdooAction.Status;
 import ma.ensa.coldchain.odoosync.repository.PendingOdooActionRepository;
@@ -30,8 +31,15 @@ public class OutboxProcessorService {
     private final OdooSyncService             odooSyncService;
     private final ObjectMapper                mapper;
 
+    @Value("${ai.url:http://ai:8000}")
+    private String aiUrl;
+    private final org.springframework.web.client.RestTemplate http = new org.springframework.web.client.RestTemplate();
+
     @Value("${outbox.processor.max-attempts:10}")
     private int maxAttempts;
+
+    @Value("${outbox.processor.retry-unit-seconds:60}")
+    private int retryUnitSeconds = 60;
 
     public OutboxProcessorService(
             PendingOdooActionRepository repo,
@@ -64,6 +72,21 @@ public class OutboxProcessorService {
                 action.getPayload(), new TypeReference<>() {});
 
             switch (action.getType()) {
+                case "SHIPMENT_EXPOSURE" -> {
+                    var cargo = mapper.valueToTree(payload.get("cargo")).get(0);
+                    JsonNode estimate = http.postForObject(aiUrl + "/estimate/shelflife", Map.of(
+                            "product_id", cargo.get("product_id").asText(),
+                            "q10_factor", cargo.get("q10").asDouble(),
+                            "nominal_temp", (cargo.get("min_temp").asDouble() + cargo.get("max_temp").asDouble()) / 2,
+                            // Only lost life is used; it is independent of the nominal shelf life.
+                            "nominal_shelf_life_days", 1,
+                            "temperature_history", payload.get("history")), JsonNode.class);
+                    payload.put("mkt", estimate.get("mkt_celsius").asDouble());
+                    payload.put("lost_hours", estimate.get("shelf_life_lost_days").asDouble() * 24);
+                    payload.remove("history");
+                    int odooId = odooSyncService.applyShipmentExposure(payload);
+                    repo.linkExcursion(((Number) payload.get("excursion_id")).longValue(), odooId);
+                }
                 case "RECORD_EXCURSION"     -> odooSyncService.recordExcursion(payload);
                 case "QUARANTINE_LOTS"      -> {
                     @SuppressWarnings("unchecked")
@@ -79,7 +102,7 @@ public class OutboxProcessorService {
                 case "UPDATE_EXPIRATION"    -> odooSyncService.updateExpirationDate(
                     ((Number) payload.get("lot_id")).intValue(),
                     (String) payload.get("new_expiration_date"));
-                default -> log.warn("Unknown outbox action type: {}", action.getType());
+                default -> throw new IllegalArgumentException("Unknown outbox action " + action.getType());
             }
 
             action.setStatus(Status.DONE);
@@ -89,14 +112,14 @@ public class OutboxProcessorService {
             log.error("Outbox action {} failed (attempt {}): {}",
                 action.getId(), action.getAttempts(), e.getMessage());
 
-            if (action.getAttempts() >= maxAttempts) {
+            if (!"SHIPMENT_EXPOSURE".equals(action.getType()) && action.getAttempts() >= maxAttempts) {
                 action.setStatus(Status.FAILED);
                 log.error("Action {} permanently failed after {} attempts", action.getId(), maxAttempts);
             } else {
                 // Exponential back-off: retry in 2^attempt minutes, capped at 60 min
                 long delayMinutes = Math.min((long) Math.pow(2, action.getAttempts()), 60);
                 action.setStatus(Status.PENDING);
-                action.setNextRetryAt(Instant.now().plus(delayMinutes, ChronoUnit.MINUTES));
+                action.setNextRetryAt(Instant.now().plusSeconds(delayMinutes * retryUnitSeconds));
             }
         }
 

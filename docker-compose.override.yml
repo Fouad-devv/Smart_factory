@@ -1,0 +1,8 @@
+services:
+  odoo-sync:
+    environment:
+      # Core runs the shared database migrations. Odoo Sync validates via Hibernate.
+      SPRING_FLYWAY_ENABLED: "false"
+    depends_on:
+      core:
+        condition: service_healthy

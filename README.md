@@ -136,6 +136,35 @@ Scan the QR code with Expo Go. Login with the default credentials (see Keycloak 
 
 ---
 
+## T-03 compressor failure scenario
+
+Run the acceptance test from the repository root with Docker Desktop running, Python 3 and a configured local `.env`:
+
+```sh
+python3 scripts/t03/acceptance.py
+```
+
+The runner creates its own Compose project, database volumes and loopback ports. It installs the real Odoo add-on, loads 12 units of simulated vaccine lot `L-2045` on truck `T-03`, signs in through the mobile Keycloak client, and injects a compressor failure through the simulator API. A test second represents 30 seconds of telemetry. The assertions use sensor timestamps, including the full 15-minute tolerance at 2–8 °C. The runner checks warning recipients using a local Expo transport, stops Odoo during recovery, and verifies the resulting stock movement, maintenance request, lot history and quality decision. It removes the test containers and volumes on exit.
+
+For an interactive demo in your own local development database, run these once from the repository root:
+
+```sh
+sh scripts/t03/provision.sh
+docker compose up -d --build
+```
+
+Provisioning installs or updates the add-on and seeds missing demo records. Existing lots retain their location and disposition. After the shipment manifest reaches Core, trigger the failure:
+
+```sh
+curl -fsS -X POST http://localhost:8001/scenarios \
+  -H 'Content-Type: application/json' \
+  -d '{"unit_code":"T-03","scenario":"compressor_failure","duration_steps":100}'
+```
+
+The regular simulator uses wall-clock time. Restore cooling early with `DELETE /scenarios/T-03` after the excursion opens. The assigned driver can acknowledge the alert. The quality manager can scan `L-2045` to review and release or reject it after Odoo processes the exposure. Remote push on a phone requires a notification-enabled Expo development build, the project's EAS push credentials and a registered device token.
+
+This workflow covers one monitored lot and sensor on the truck. Core snapshots the cargo at the first out-of-range sample and retains it through an ERP outage. On closure, a durable job calculates shelf-life loss and records the excursion, stock transfer and maintenance request together in one Odoo transaction. Replaying the job uses the original excursion reference.
+
 ## Keycloak Setup
 
 Keycloak is pre-configured with the `coldchain` realm on first boot.

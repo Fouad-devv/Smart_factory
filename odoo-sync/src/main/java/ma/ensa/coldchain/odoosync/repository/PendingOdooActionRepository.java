@@ -21,5 +21,9 @@ public interface PendingOdooActionRepository extends JpaRepository<PendingOdooAc
         """)
     List<PendingOdooAction> findPendingDue(@Param("now") Instant now);
 
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value="UPDATE excursion SET odoo_excursion_id=:odooId WHERE id=:excursionId", nativeQuery=true)
+    void linkExcursion(@Param("excursionId") long excursionId, @Param("odooId") int odooId);
+
     List<PendingOdooAction> findByStatus(Status status);
 }

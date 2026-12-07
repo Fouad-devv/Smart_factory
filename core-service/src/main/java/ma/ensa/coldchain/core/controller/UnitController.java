@@ -1,6 +1,8 @@
 package ma.ensa.coldchain.core.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import ma.ensa.coldchain.core.config.DriverAccess;
 import ma.ensa.coldchain.core.model.ColdUnit;
 import ma.ensa.coldchain.core.model.Sensor;
 import ma.ensa.coldchain.core.repository.ColdUnitRepository;
@@ -21,13 +23,27 @@ public class UnitController {
 
     private final ColdUnitRepository coldUnitRepository;
     private final SensorRepository sensorRepository;
+    private final ma.ensa.coldchain.core.service.ShipmentMonitor shipments;
+
+    private ColdUnit withBounds(ColdUnit unit) {
+        var cargo = shipments.cargo(unit.getId());
+        if (cargo.size() == 1) {
+            unit.setMinTemp(cargo.get(0).get("min_temp").asDouble());
+            unit.setMaxTemp(cargo.get(0).get("max_temp").asDouble());
+        }
+        return unit;
+    }
 
     /**
      * GET /api/v1/units — list all cold units.
      */
     @GetMapping
-    public ResponseEntity<List<ColdUnit>> listUnits() {
-        return ResponseEntity.ok(coldUnitRepository.findAll());
+    public ResponseEntity<List<ColdUnit>> listUnits(HttpServletRequest request) {
+        var all = coldUnitRepository.findAll();
+        if (DriverAccess.isDriver(request)) {
+            all = all.stream().filter(u -> DriverAccess.units(request).contains(u.getUnitCode())).toList();
+        }
+        return ResponseEntity.ok(all.stream().map(this::withBounds).toList());
     }
 
     /**
@@ -36,7 +52,7 @@ public class UnitController {
     @GetMapping("/{id}")
     public ResponseEntity<ColdUnit> getUnit(@PathVariable Long id) {
         return coldUnitRepository.findById(id)
-                .map(ResponseEntity::ok)
+                .map(this::withBounds).map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 

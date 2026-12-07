@@ -17,6 +17,8 @@ export interface ColdUnit {
   name: string;
   unitType: UnitType;
   targetTemp: number | null;
+  minTemp?: number | null;
+  maxTemp?: number | null;
   status: UnitStatus;
   site: Site;
 }

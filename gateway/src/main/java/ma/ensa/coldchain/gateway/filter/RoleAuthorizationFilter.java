@@ -23,10 +23,10 @@ public class RoleAuthorizationFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         return ReactiveSecurityContextHolder.getContext()
-            .flatMap(ctx -> {
+            .map(ctx -> {
                 var auth = ctx.getAuthentication();
                 if (auth == null || !(auth instanceof JwtAuthenticationToken jwtAuth)) {
-                    return chain.filter(exchange);
+                    return exchange;
                 }
 
                 Jwt jwt = jwtAuth.getToken();
@@ -35,31 +35,14 @@ public class RoleAuthorizationFilter implements GlobalFilter, Ordered {
                 List<String> assignedUnits = jwt.getClaimAsStringList("assigned_units");
 
                 // Enrich downstream request with user context headers
-                ServerWebExchange mutated = exchange.mutate()
-                    .request(r -> r
-                        .header("X-User-Id", userId)
-                        .header("X-User-Roles", roles != null ? String.join(",", roles) : "")
-                        .header("X-Assigned-Units",
-                            assignedUnits != null ? String.join(",", assignedUnits) : "")
-                    )
-                    .build();
-
-                // DRIVER: enforce unit-level restriction on unit path
-                if (roles != null && roles.contains("DRIVER")) {
-                    String path = exchange.getRequest().getURI().getPath();
-                    if (path.contains("/api/v1/units/") && assignedUnits != null) {
-                        boolean allowed = assignedUnits.stream()
-                            .anyMatch(path::contains);
-                        if (!allowed) {
-                            exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
-                            return exchange.getResponse().setComplete();
-                        }
-                    }
-                }
-
-                return chain.filter(mutated);
+                return exchange.mutate().request(r -> r.headers(h -> {
+                    h.set("X-User-Id", userId);
+                    h.set("X-User-Roles", roles == null ? "" : String.join(",", roles));
+                    h.set("X-Assigned-Units", assignedUnits == null ? "" : String.join(",", assignedUnits));
+                })).build();
             })
-            .switchIfEmpty(chain.filter(exchange));
+            .defaultIfEmpty(exchange)
+            .flatMap(chain::filter);
     }
 
     @Override

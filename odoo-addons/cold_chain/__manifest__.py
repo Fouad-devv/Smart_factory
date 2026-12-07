@@ -19,6 +19,7 @@ to support the Cold Chain Monitoring microservices platform:
     'license': 'LGPL-3',
     'depends': [
         'stock',
+        'product_expiry',
         'maintenance',
         'fleet',
         'product',
