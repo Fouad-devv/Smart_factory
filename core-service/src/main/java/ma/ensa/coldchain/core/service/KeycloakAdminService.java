@@ -2,6 +2,8 @@ package ma.ensa.coldchain.core.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import ma.ensa.coldchain.core.repository.ColdUnitRepository;
+import ma.ensa.coldchain.core.model.ColdUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -16,6 +18,7 @@ import java.security.SecureRandom;
 import java.util.*;
 
 @Service
+@RequiredArgsConstructor
 @Slf4j
 public class KeycloakAdminService {
 
@@ -24,6 +27,7 @@ public class KeycloakAdminService {
     @Value("${keycloak.admin.username}") private String adminUsername;
     @Value("${keycloak.admin.password}") private String adminPassword;
 
+    private final ColdUnitRepository units;
     private final RestTemplate rest = new RestTemplate();
     private final ObjectMapper  mapper = new ObjectMapper();
 
@@ -71,6 +75,56 @@ public class KeycloakAdminService {
 
     // ── User CRUD ────────────────────────────────────────────────────────────
 
+    private List<String> resolveUnits(String role, List<String> selection) {
+        if (role == null || !APP_ROLES.contains(role)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a valid role.");
+        }
+        var catalogue = units.findAll();
+        if (!role.equals("DRIVER") && !role.equals("OPERATOR")) {
+            return catalogue.stream().map(ColdUnit::getUnitCode).sorted().toList();
+        }
+        boolean driver = role.equals("DRIVER");
+        if (selection == null || selection.isEmpty() || (driver && selection.size() != 1)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    driver ? "Choose one truck." : "Choose at least one stationary unit.");
+        }
+        var eligible = catalogue.stream().filter(unit -> {
+            boolean truck = "vehicle".equalsIgnoreCase(unit.getUnitType()) || "truck".equalsIgnoreCase(unit.getUnitType());
+            return driver == truck;
+        }).map(ColdUnit::getUnitCode).toList();
+        if (!eligible.containsAll(selection)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose existing units eligible for this role.");
+        }
+        return selection.stream().distinct().sorted().toList();
+    }
+
+    // Declare the assignment as an admin-managed, multivalued attribute on existing realms as well.
+    @SuppressWarnings("unchecked")
+    private synchronized void ensureAssignmentProfile() {
+        String url = usersUrl() + "/profile";
+        Map<String, Object> profile = rest.exchange(url, HttpMethod.GET,
+                new HttpEntity<>(authHeaders()), Map.class).getBody();
+        List<Map<String, Object>> attributes = (List<Map<String, Object>>) profile.get("attributes");
+        var attribute = attributes.stream().filter(a -> "assigned_units".equals(a.get("name")))
+                .findFirst().orElseGet(() -> {
+                    Map<String, Object> entry = new HashMap<>();
+                    entry.put("name", "assigned_units");
+                    attributes.add(entry);
+                    return entry;
+                });
+        var permissions = Map.of("view", List.of("admin"), "edit", List.of("admin"));
+        if (Boolean.TRUE.equals(attribute.get("multivalued")) && permissions.equals(attribute.get("permissions"))) return;
+        attribute.put("permissions", permissions);
+        attribute.put("multivalued", true);
+        rest.put(url, new HttpEntity<>(profile, authHeaders()));
+    }
+
+    private void includeAssignments(Map<String, Object> user) {
+        Object attributes = user.get("attributes");
+        Object assigned = attributes instanceof Map<?, ?> values ? values.get("assigned_units") : null;
+        user.put("assignedUnits", assigned instanceof List<?> ? assigned : List.of());
+    }
+
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> listKeycloakUsers() {
         ResponseEntity<List> resp = rest.exchange(
@@ -81,13 +135,17 @@ public class KeycloakAdminService {
         for (Map<String, Object> user : users) {
             String id = (String) user.get("id");
             user.put("role", getPrimaryRole(id));
+            includeAssignments(user);
         }
         return users;
     }
 
     public String createKeycloakUser(String username, String email,
-                                     String firstName, String lastName, String role) {
+                                     String firstName, String lastName, String role, List<String> selection) {
+        var assigned = resolveUnits(role, selection);
+        ensureAssignmentProfile();
         Map<String, Object> payload = new HashMap<>();
+        payload.put("attributes", Map.of("assigned_units", assigned));
         payload.put("username", username);
         payload.put("email", email);
         payload.put("firstName", firstName);
@@ -104,7 +162,12 @@ public class KeycloakAdminService {
             if (location == null) throw new RuntimeException("User created but no Location header returned");
             String userId = location.substring(location.lastIndexOf('/') + 1);
 
-            assignRole(userId, role);
+            try {
+                assignRole(userId, role);
+            } catch (RuntimeException e) {
+                deleteKeycloakUser(userId);
+                throw e;
+            }
             return userId;
         } catch (HttpClientErrorException e) {
             String msg = extractKeycloakError(e);
@@ -124,17 +187,30 @@ public class KeycloakAdminService {
 
     public void updateKeycloakUser(String userId, String email,
                                    String firstName, String lastName,
-                                   String role, boolean enabled) {
+                                   String role, boolean enabled, List<String> selection) {
+        ensureAssignmentProfile();
+        var existing = getKeycloakUser(userId);
+        @SuppressWarnings("unchecked")
+        var stored = (List<String>) existing.get("assignedUnits");
+        var assigned = resolveUnits(role, selection == null && role != null && role.equals(existing.get("role")) ? stored : selection);
+        @SuppressWarnings("unchecked")
+        var attributes = new HashMap<>((Map<String, Object>) existing.getOrDefault("attributes", Map.of()));
+        attributes.put("assigned_units", assigned);
         Map<String, Object> payload = new HashMap<>();
         payload.put("email", email);
         payload.put("firstName", firstName);
         payload.put("lastName", lastName);
         payload.put("enabled", enabled);
+        payload.put("attributes", attributes);
 
-        rest.exchange(usersUrl() + "/" + userId, HttpMethod.PUT,
-            new HttpEntity<>(payload, authHeaders()), Void.class);
-
-        updateRole(userId, role);
+        String url = usersUrl() + "/" + userId;
+        if (!role.equals(existing.get("role"))) {
+            // Keycloak exposes role mappings and user attributes as separate resources.
+            // Prevent login with a partially updated role/scope if either call fails.
+            rest.put(url, new HttpEntity<>(Map.of("enabled", false), authHeaders()));
+            updateRole(userId, role);
+        }
+        rest.put(url, new HttpEntity<>(payload, authHeaders()));
     }
 
     public void deleteKeycloakUser(String userId) {
@@ -149,6 +225,7 @@ public class KeycloakAdminService {
             new HttpEntity<>(authHeaders()), Map.class);
         Map<String, Object> user = new HashMap<>(resp.getBody() != null ? resp.getBody() : Map.of());
         user.put("role", getPrimaryRole(userId));
+        includeAssignments(user);
         return user;
     }
 
@@ -208,7 +285,7 @@ public class KeycloakAdminService {
 
     private void assignRole(String userId, String roleName) {
         Map<String, Object> roleRep = getRoleRepresentation(roleName);
-        if (roleRep == null) return;
+        if (roleRep == null) throw new IllegalStateException("Keycloak role unavailable: " + roleName);
         rest.exchange(usersUrl() + "/" + userId + "/role-mappings/realm",
             HttpMethod.POST, new HttpEntity<>(List.of(roleRep), authHeaders()), Void.class);
     }

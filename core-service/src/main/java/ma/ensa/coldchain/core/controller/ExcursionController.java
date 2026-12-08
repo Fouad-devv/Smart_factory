@@ -1,5 +1,6 @@
 package ma.ensa.coldchain.core.controller;
 
+import ma.ensa.coldchain.core.config.UnitAccess;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import ma.ensa.coldchain.core.model.Excursion;
@@ -34,8 +35,11 @@ public class ExcursionController {
     @GetMapping
     public ResponseEntity<Page<Excursion>> listExcursions(
             @RequestParam(value = "page", defaultValue = "0") int page,
-            @RequestParam(value = "size", defaultValue = "20") int size) {
+            @RequestParam(value = "size", defaultValue = "20") int size, HttpServletRequest request) {
         Pageable pageable = PageRequest.of(page, size);
+        if (UnitAccess.isUnitScoped(request)) {
+            return ResponseEntity.ok(excursionRepository.findForUnits(UnitAccess.units(request), pageable));
+        }
         return ResponseEntity.ok(excursionRepository.findAll(pageable));
     }
 

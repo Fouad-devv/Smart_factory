@@ -2,7 +2,7 @@ package ma.ensa.coldchain.core.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import ma.ensa.coldchain.core.config.DriverAccess;
+import ma.ensa.coldchain.core.config.UnitAccess;
 import ma.ensa.coldchain.core.model.Alert;
 import ma.ensa.coldchain.core.repository.AlertRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,8 +35,8 @@ public class AlertController {
             @RequestParam(value = "acknowledged", required = false) Boolean acknowledged, HttpServletRequest request) {
         var rows = Boolean.TRUE.equals(acknowledged) ? alertRepository.findByAcknowledgedTrueOrderByTsDesc()
                 : alertRepository.findByAcknowledgedFalseOrderByTsDesc();
-        if (DriverAccess.isDriver(request)) {
-            return ResponseEntity.ok(rows.stream().filter(a -> DriverAccess.units(request).contains(a.getUnitCode())).toList());
+        if (UnitAccess.isUnitScoped(request)) {
+            return ResponseEntity.ok(rows.stream().filter(a -> UnitAccess.units(request).contains(a.getUnitCode())).toList());
         }
         return ResponseEntity.ok(rows);
     }

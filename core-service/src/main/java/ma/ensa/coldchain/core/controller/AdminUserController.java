@@ -7,7 +7,7 @@ import ma.ensa.coldchain.core.service.EmailService;
 import ma.ensa.coldchain.core.service.KeycloakAdminService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
+
 
 import java.util.List;
 import java.util.Map;
@@ -21,6 +21,9 @@ public class AdminUserController {
     private final EmailService         emailService;
     private final AuditLogService      audit;
 
+    public record UserInput(String username, String email, String firstName, String lastName,
+                            String role, Boolean enabled, List<String> assignedUnits) {}
+
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> listUsers() {
         return ResponseEntity.ok(keycloak.listKeycloakUsers());
@@ -28,17 +31,17 @@ public class AdminUserController {
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> createUser(
-            @RequestBody Map<String, String> body,
+            @RequestBody UserInput body,
             HttpServletRequest request) {
 
-        String username  = body.get("username");
-        String email     = body.get("email");
-        String firstName = body.get("firstName");
-        String lastName  = body.get("lastName");
-        String role      = body.get("role");
+        String username  = body.username();
+        String email     = body.email();
+        String firstName = body.firstName();
+        String lastName  = body.lastName();
+        String role      = body.role();
 
         String tempPassword = KeycloakAdminService.generateTempPassword();
-        String userId = keycloak.createKeycloakUser(username, email, firstName, lastName, role);
+        String userId = keycloak.createKeycloakUser(username, email, firstName, lastName, role, body.assignedUnits());
         keycloak.setPassword(userId, tempPassword, true);
         emailService.sendUserInvitation(email, firstName, username, tempPassword);
 
@@ -52,16 +55,16 @@ public class AdminUserController {
     @PutMapping("/{id}")
     public ResponseEntity<Map<String, Object>> updateUser(
             @PathVariable String id,
-            @RequestBody Map<String, Object> body,
+            @RequestBody UserInput body,
             HttpServletRequest request) {
 
-        String  email     = (String)  body.get("email");
-        String  firstName = (String)  body.get("firstName");
-        String  lastName  = (String)  body.get("lastName");
-        String  role      = (String)  body.get("role");
-        boolean enabled   = body.containsKey("enabled") ? Boolean.TRUE.equals(body.get("enabled")) : true;
+        String  email     = body.email();
+        String  firstName = body.firstName();
+        String  lastName  = body.lastName();
+        String  role      = body.role();
+        boolean enabled   = !Boolean.FALSE.equals(body.enabled());
 
-        keycloak.updateKeycloakUser(id, email, firstName, lastName, role, enabled);
+        keycloak.updateKeycloakUser(id, email, firstName, lastName, role, enabled, body.assignedUnits());
 
         audit.log("USER_UPDATED", "USER", id,
             audit.extractUsername(request),
