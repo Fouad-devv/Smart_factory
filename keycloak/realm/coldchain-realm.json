@@ -274,6 +274,9 @@
     "offline_access", "address", "phone", "microprofile-jwt"
   ],
 
+  "loginTheme": "coldchain",
+  "emailTheme": "coldchain",
+
   "browserFlow": "browser",
   "directGrantFlow": "direct grant",
   "registrationFlow": "registration",

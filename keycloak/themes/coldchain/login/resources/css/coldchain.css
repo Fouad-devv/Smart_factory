@@ -1,0 +1,795 @@
+/* ═══════════════════════════════════════════════════════════
+   ColdChain Keycloak Theme — coldchain.css
+   Light + Dark · Responsive · Keycloak 24
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── 1. Reset ──────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+body { line-height: 1.5; }
+a { text-decoration: none; }
+ul { list-style: none; }
+button { cursor: pointer; border: none; background: none; font: inherit; }
+input, button { outline: none; }
+
+/* ── 2. CSS Variables — Light ──────────────────────────────── */
+:root {
+  /* Brand */
+  --cc-brand:           #1A56DB;
+  --cc-brand-hover:     #1548C6;
+  --cc-brand-active:    #1143B4;
+  --cc-brand-light:     #EBF2FF;
+  --cc-brand-muted:     #3B82F6;
+
+  /* Surfaces */
+  --cc-bg:              #EEF2FF;
+  --cc-surface:         #FFFFFF;
+  --cc-surface-2:       #F8FAFF;
+  --cc-border:          #E1E9F8;
+  --cc-border-focus:    #1A56DB;
+  --cc-shadow:          0 4px 6px -1px rgba(26,86,219,.06), 0 20px 50px rgba(26,86,219,.10);
+  --cc-shadow-btn:      0 2px 8px rgba(26,86,219,.30);
+
+  /* Text */
+  --cc-text:            #0F172A;
+  --cc-text-2:          #374151;
+  --cc-text-muted:      #64748B;
+  --cc-text-placeholder:#94A3B8;
+
+  /* Inputs */
+  --cc-input-bg:        #FFFFFF;
+  --cc-input-border:    #CBD5E1;
+  --cc-input-border-hover: #94A3B8;
+
+  /* Alerts */
+  --cc-error-bg:        #FFF1F2;
+  --cc-error-text:      #9B1C1C;
+  --cc-error-border:    #FCA5A5;
+  --cc-success-bg:      #F0FDF4;
+  --cc-success-text:    #14532D;
+  --cc-success-border:  #86EFAC;
+  --cc-warning-bg:      #FFFBEB;
+  --cc-warning-text:    #78350F;
+  --cc-warning-border:  #FCD34D;
+  --cc-info-bg:         #EFF6FF;
+  --cc-info-text:       #1E40AF;
+  --cc-info-border:     #BFDBFE;
+
+  /* Misc */
+  --cc-radius:          12px;
+  --cc-radius-sm:       8px;
+  --cc-radius-xs:       6px;
+  --cc-transition:      0.18s ease;
+  --cc-font:            'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* ── 3. Dark Theme via [data-theme="dark"] ─────────────────── */
+[data-theme="dark"] {
+  --cc-bg:              #0D1117;
+  --cc-surface:         #161B22;
+  --cc-surface-2:       #1C2128;
+  --cc-border:          #21262D;
+  --cc-border-focus:    #58A6FF;
+  --cc-shadow:          0 4px 6px rgba(0,0,0,.3), 0 20px 50px rgba(0,0,0,.5);
+  --cc-shadow-btn:      0 2px 12px rgba(26,86,219,.4);
+
+  --cc-text:            #E6EDF3;
+  --cc-text-2:          #C9D1D9;
+  --cc-text-muted:      #8B949E;
+  --cc-text-placeholder:#484F58;
+
+  --cc-input-bg:        #0D1117;
+  --cc-input-border:    #30363D;
+  --cc-input-border-hover: #484F58;
+
+  --cc-brand-light:     rgba(26,86,219,.18);
+
+  --cc-error-bg:        #1A0808;
+  --cc-error-text:      #FCA5A5;
+  --cc-error-border:    #7F1D1D;
+  --cc-success-bg:      #071A0D;
+  --cc-success-text:    #86EFAC;
+  --cc-success-border:  #14532D;
+  --cc-warning-bg:      #1A1208;
+  --cc-warning-text:    #FCD34D;
+  --cc-warning-border:  #78350F;
+  --cc-info-bg:         #061226;
+  --cc-info-text:       #93C5FD;
+  --cc-info-border:     #1E3A5F;
+}
+
+/* ── 4. Auto dark when no explicit data-theme ─────────────── */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --cc-bg:              #0D1117;
+    --cc-surface:         #161B22;
+    --cc-surface-2:       #1C2128;
+    --cc-border:          #21262D;
+    --cc-border-focus:    #58A6FF;
+    --cc-shadow:          0 4px 6px rgba(0,0,0,.3), 0 20px 50px rgba(0,0,0,.5);
+    --cc-shadow-btn:      0 2px 12px rgba(26,86,219,.4);
+    --cc-text:            #E6EDF3;
+    --cc-text-2:          #C9D1D9;
+    --cc-text-muted:      #8B949E;
+    --cc-text-placeholder:#484F58;
+    --cc-input-bg:        #0D1117;
+    --cc-input-border:    #30363D;
+    --cc-input-border-hover: #484F58;
+    --cc-brand-light:     rgba(26,86,219,.18);
+    --cc-error-bg:        #1A0808;
+    --cc-error-text:      #FCA5A5;
+    --cc-error-border:    #7F1D1D;
+    --cc-success-bg:      #071A0D;
+    --cc-success-text:    #86EFAC;
+    --cc-success-border:  #14532D;
+    --cc-warning-bg:      #1A1208;
+    --cc-warning-text:    #FCD34D;
+    --cc-warning-border:  #78350F;
+    --cc-info-bg:         #061226;
+    --cc-info-text:       #93C5FD;
+    --cc-info-border:     #1E3A5F;
+  }
+}
+
+/* ── 5. Base Body ──────────────────────────────────────────── */
+.cc-body {
+  font-family: var(--cc-font);
+  background: var(--cc-bg);
+  color: var(--cc-text);
+  min-height: 100vh;
+  transition: background var(--cc-transition), color var(--cc-transition);
+}
+
+/* ── 6. Page Layout ────────────────────────────────────────── */
+.cc-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ── 7. Brand Panel ────────────────────────────────────────── */
+.cc-brand {
+  position: relative;
+  flex: 0 0 42%;
+  background: linear-gradient(145deg, #1143B4 0%, #1A56DB 45%, #2563EB 75%, #3B82F6 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 48px 40px;
+}
+
+.cc-brand__inner {
+  position: relative;
+  z-index: 2;
+  max-width: 320px;
+}
+
+.cc-brand__logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 36px;
+}
+
+.cc-brand__logo svg {
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,.2));
+}
+
+.cc-brand__name {
+  font-size: 22px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.5px;
+}
+
+.cc-brand__tagline {
+  font-size: 32px;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+  margin-bottom: 14px;
+}
+
+.cc-brand__sub {
+  font-size: 15px;
+  color: rgba(255,255,255,.75);
+  line-height: 1.6;
+  margin-bottom: 44px;
+}
+
+.cc-brand__features {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cc-brand__feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgba(255,255,255,.9);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cc-brand__feature-icon {
+  font-size: 18px;
+  width: 36px;
+  height: 36px;
+  background: rgba(255,255,255,.15);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Decorative circles */
+.cc-brand__decor { position: absolute; inset: 0; pointer-events: none; }
+
+.cc-decor-circle {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,.07);
+  animation: ccPulse 6s ease-in-out infinite;
+}
+
+.cc-decor-circle--1 {
+  width: 400px; height: 400px;
+  top: -120px; right: -140px;
+  animation-delay: 0s;
+}
+.cc-decor-circle--2 {
+  width: 280px; height: 280px;
+  bottom: -80px; left: -60px;
+  animation-delay: 2s;
+}
+.cc-decor-circle--3 {
+  width: 160px; height: 160px;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  animation-delay: 4s;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.12);
+}
+
+@keyframes ccPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%       { transform: scale(1.06); opacity: 0.7; }
+}
+
+/* ── 8. Form Panel ─────────────────────────────────────────── */
+.cc-form-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  position: relative;
+  background: var(--cc-bg);
+  transition: background var(--cc-transition);
+}
+
+.cc-form-panel__footer {
+  margin-top: 24px;
+  font-size: 12px;
+  color: var(--cc-text-muted);
+  text-align: center;
+}
+
+/* ── 9. Card ───────────────────────────────────────────────── */
+.cc-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-radius);
+  box-shadow: var(--cc-shadow);
+  padding: 36px 40px;
+  transition: background var(--cc-transition), border-color var(--cc-transition), box-shadow var(--cc-transition);
+}
+
+.cc-card__header {
+  margin-bottom: 24px;
+}
+
+.cc-card__logo-mobile {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--cc-brand);
+}
+
+.cc-card__title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--cc-text);
+  letter-spacing: -0.4px;
+  margin-bottom: 6px;
+}
+
+.cc-card__subtitle {
+  font-size: 14px;
+  color: var(--cc-text-muted);
+}
+
+.cc-card__body { }
+
+.cc-card__info {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cc-border);
+}
+
+/* ── 10. Form ──────────────────────────────────────────────── */
+.cc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cc-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cc-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cc-text-2);
+  letter-spacing: 0.01em;
+}
+
+.cc-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  font-family: var(--cc-font);
+  font-size: 14px;
+  color: var(--cc-text);
+  background: var(--cc-input-bg);
+  border: 1.5px solid var(--cc-input-border);
+  border-radius: var(--cc-radius-sm);
+  transition: border-color var(--cc-transition), box-shadow var(--cc-transition), background var(--cc-transition);
+}
+
+.cc-input::placeholder { color: var(--cc-text-placeholder); }
+
+.cc-input:hover { border-color: var(--cc-input-border-hover); }
+
+.cc-input:focus {
+  border-color: var(--cc-border-focus);
+  box-shadow: 0 0 0 3px rgba(26,86,219,.12);
+  outline: none;
+}
+
+.cc-input--error {
+  border-color: #EF4444 !important;
+  background: var(--cc-error-bg);
+}
+.cc-input--error:focus {
+  box-shadow: 0 0 0 3px rgba(239,68,68,.12);
+}
+
+.cc-field__error {
+  font-size: 12px;
+  color: var(--cc-error-text);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Password input wrapper */
+.cc-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cc-input-wrapper .cc-input {
+  padding-right: 44px;
+}
+
+.cc-pwd-toggle {
+  position: absolute;
+  right: 12px;
+  color: var(--cc-text-muted);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 4px;
+  transition: color var(--cc-transition);
+}
+.cc-pwd-toggle:hover { color: var(--cc-text); }
+
+.cc-eye-icon { width: 18px; height: 18px; }
+
+/* Hidden utility (for hidden username in update-password) */
+.cc-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+}
+
+/* ── 11. Checkbox ──────────────────────────────────────────── */
+.cc-field--checkbox { flex-direction: row; align-items: center; }
+
+.cc-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cc-checkbox input[type="checkbox"] { display: none; }
+
+.cc-checkbox__mark {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--cc-input-border);
+  border-radius: 4px;
+  background: var(--cc-input-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all var(--cc-transition);
+}
+
+.cc-checkbox input[type="checkbox"]:checked + .cc-checkbox__mark {
+  background: var(--cc-brand);
+  border-color: var(--cc-brand);
+}
+
+.cc-checkbox input[type="checkbox"]:checked + .cc-checkbox__mark::after {
+  content: '';
+  display: block;
+  width: 5px;
+  height: 9px;
+  border: 2px solid #fff;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg) translateY(-1px);
+}
+
+.cc-checkbox__label {
+  font-size: 13px;
+  color: var(--cc-text-2);
+}
+
+/* ── 12. Buttons ───────────────────────────────────────────── */
+.cc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  font-family: var(--cc-font);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--cc-radius-sm);
+  transition: all var(--cc-transition);
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.cc-btn--primary {
+  background: var(--cc-brand);
+  color: #FFFFFF;
+  border: 1.5px solid transparent;
+  box-shadow: var(--cc-shadow-btn);
+}
+.cc-btn--primary:hover {
+  background: var(--cc-brand-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(26,86,219,.4);
+}
+.cc-btn--primary:active {
+  background: var(--cc-brand-active);
+  transform: translateY(0);
+  box-shadow: var(--cc-shadow-btn);
+}
+
+.cc-btn--outline {
+  background: transparent;
+  color: var(--cc-brand);
+  border: 1.5px solid var(--cc-brand);
+}
+.cc-btn--outline:hover {
+  background: var(--cc-brand-light);
+}
+
+.cc-btn--full { width: 100%; }
+
+.cc-btn-group {
+  display: flex;
+  gap: 10px;
+}
+.cc-btn-group .cc-btn { flex: 1; }
+
+/* ── 13. Link ──────────────────────────────────────────────── */
+.cc-link {
+  color: var(--cc-brand);
+  font-size: 13px;
+  font-weight: 500;
+  transition: opacity var(--cc-transition);
+}
+.cc-link:hover { opacity: 0.8; text-decoration: underline; }
+
+/* ── 14. Alerts ────────────────────────────────────────────── */
+.cc-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--cc-radius-sm);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+  border: 1px solid;
+}
+
+.cc-alert--error   { background: var(--cc-error-bg);   color: var(--cc-error-text);   border-color: var(--cc-error-border); }
+.cc-alert--success { background: var(--cc-success-bg); color: var(--cc-success-text); border-color: var(--cc-success-border); }
+.cc-alert--warning { background: var(--cc-warning-bg); color: var(--cc-warning-text); border-color: var(--cc-warning-border); }
+.cc-alert--info    { background: var(--cc-info-bg);    color: var(--cc-info-text);    border-color: var(--cc-info-border); }
+
+.cc-alert__icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.cc-alert--error   .cc-alert__icon { background: var(--cc-error-text);   color: #fff; }
+.cc-alert--success .cc-alert__icon { background: var(--cc-success-text); color: #fff; }
+.cc-alert--warning .cc-alert__icon { background: var(--cc-warning-text); color: #fff; }
+.cc-alert--info    .cc-alert__icon { background: var(--cc-info-text);    color: #fff; }
+
+.cc-alert__text { flex: 1; }
+
+/* ── 15. Theme Toggle Button ───────────────────────────────── */
+.cc-theme-toggle {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--cc-surface-2);
+  border: 1px solid var(--cc-border);
+  color: var(--cc-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--cc-transition);
+  z-index: 10;
+}
+.cc-theme-toggle:hover {
+  background: var(--cc-brand-light);
+  color: var(--cc-brand);
+  border-color: var(--cc-brand);
+}
+
+.cc-theme-toggle__icon {
+  width: 17px;
+  height: 17px;
+  position: absolute;
+  transition: opacity var(--cc-transition), transform var(--cc-transition);
+}
+
+/* Show sun in dark mode, moon in light mode */
+.cc-theme-toggle__icon--sun  { opacity: 0; transform: scale(0.7) rotate(-30deg); }
+.cc-theme-toggle__icon--moon { opacity: 1; transform: scale(1) rotate(0deg); }
+
+[data-theme="dark"] .cc-theme-toggle__icon--sun  { opacity: 1; transform: scale(1) rotate(0deg); }
+[data-theme="dark"] .cc-theme-toggle__icon--moon { opacity: 0; transform: scale(0.7) rotate(30deg); }
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .cc-theme-toggle__icon--sun  { opacity: 1; transform: scale(1) rotate(0deg); }
+  html:not([data-theme="light"]) .cc-theme-toggle__icon--moon { opacity: 0; transform: scale(0.7) rotate(30deg); }
+}
+
+/* ── 16. Form footer text ──────────────────────────────────── */
+.cc-form__footer-text {
+  text-align: center;
+  font-size: 13px;
+  color: var(--cc-text-muted);
+  margin-top: 4px;
+}
+.cc-form__footer-text .cc-link { font-size: 13px; }
+
+/* ── 17. Info text ─────────────────────────────────────────── */
+.cc-info-text {
+  font-size: 13px;
+  color: var(--cc-text-muted);
+  line-height: 1.5;
+}
+
+/* ── 18. Email Verify Page ─────────────────────────────────── */
+.cc-verify-email {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 0;
+  gap: 14px;
+}
+
+.cc-verify-email__icon {
+  width: 64px;
+  height: 64px;
+  background: var(--cc-brand-light);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cc-brand);
+}
+
+.cc-verify-email__icon svg { width: 28px; height: 28px; }
+
+.cc-verify-email__text {
+  font-size: 14px;
+  color: var(--cc-text-2);
+  line-height: 1.6;
+  max-width: 320px;
+}
+
+.cc-verify-email__hint {
+  font-size: 13px;
+  color: var(--cc-text-muted);
+}
+
+/* ── 19. Error / Info Pages ────────────────────────────────── */
+.cc-error-page,
+.cc-info-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 0;
+  gap: 16px;
+}
+
+.cc-error-page__icon,
+.cc-info-page__icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cc-error-page__icon {
+  background: var(--cc-error-bg);
+  color: var(--cc-error-text);
+}
+
+.cc-info-page__icon {
+  background: var(--cc-info-bg);
+  color: var(--cc-info-text);
+}
+
+.cc-error-page__icon svg,
+.cc-info-page__icon svg { width: 28px; height: 28px; }
+
+.cc-error-page__message,
+.cc-info-page__message {
+  font-size: 14px;
+  color: var(--cc-text-2);
+  line-height: 1.6;
+  max-width: 320px;
+}
+
+.cc-required-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cc-text-muted);
+}
+
+/* ── 20. Social Providers ──────────────────────────────────── */
+.cc-social {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cc-border);
+}
+
+.cc-social__label {
+  text-align: center;
+  font-size: 12px;
+  color: var(--cc-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 14px;
+}
+
+.cc-social__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cc-social__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 42px;
+  border-radius: var(--cc-radius-sm);
+  border: 1.5px solid var(--cc-border);
+  background: var(--cc-surface-2);
+  color: var(--cc-text);
+  font-size: 14px;
+  font-weight: 500;
+  transition: all var(--cc-transition);
+}
+.cc-social__btn:hover {
+  border-color: var(--cc-brand);
+  background: var(--cc-brand-light);
+  color: var(--cc-brand);
+}
+
+/* ── 21. Responsive ────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .cc-brand { flex: 0 0 38%; padding: 32px 28px; }
+  .cc-brand__tagline { font-size: 26px; }
+  .cc-card { padding: 28px 28px; }
+}
+
+@media (max-width: 680px) {
+  .cc-layout { flex-direction: column; }
+
+  .cc-brand { display: none; }
+
+  .cc-form-panel {
+    padding: 24px 16px;
+    min-height: 100vh;
+    justify-content: center;
+  }
+
+  .cc-card {
+    max-width: 100%;
+    padding: 28px 24px;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(26,86,219,.08);
+  }
+
+  .cc-card__logo-mobile { display: flex; }
+
+  .cc-btn-group {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 360px) {
+  .cc-card { padding: 24px 18px; }
+  .cc-card__title { font-size: 20px; }
+}

@@ -239,4 +239,15 @@ public class KeycloakAdminService {
             return null;
         }
     }
+
+    // ── Theme ────────────────────────────────────────────────────────────────
+
+    public void applyRealmTheme(String themeName) {
+        String url = keycloakUrl + "/admin/realms/" + realm;
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("loginTheme",   themeName);
+        payload.put("emailTheme",   themeName);
+        rest.exchange(url, HttpMethod.PUT, new HttpEntity<>(payload, authHeaders()), Void.class);
+        log.info("[Keycloak] Applied theme '{}' to realm '{}'", themeName, realm);
+    }
 }
