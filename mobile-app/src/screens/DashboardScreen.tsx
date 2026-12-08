@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, RefreshControl, TouchableOpacity,
 } from 'react-native';
-import Svg, { Circle, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,6 +40,16 @@ const DR  = 56;
 const DSW = 22;
 const DC  = 2 * Math.PI * DR;
 
+function arcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: number): string {
+  const toRad = (d: number) => (d - 90) * Math.PI / 180;
+  const x1 = cx + r * Math.cos(toRad(startDeg));
+  const y1 = cy + r * Math.sin(toRad(startDeg));
+  const x2 = cx + r * Math.cos(toRad(endDeg));
+  const y2 = cy + r * Math.sin(toRad(endDeg));
+  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+  return `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}`;
+}
+
 function FleetDonut({ ok, atRisk, excursion, offline }: {
   ok: number; atRisk: number; excursion: number; offline: number;
 }) {
@@ -53,42 +63,30 @@ function FleetDonut({ ok, atRisk, excursion, offline }: {
     { value: offline,   color: '#94A3B8' },
   ];
 
-  const visibleCount = segs.filter(s => s.value > 0).length;
-  const gap = visibleCount > 1 ? 3 : 0;
-  let startPos = 0;
+  const activeSegs = segs.filter(s => s.value > 0);
+
+  let cursor = 0;
+  const arcSegs = activeSegs.map(s => {
+    const start = cursor;
+    cursor += (s.value / total) * 360;
+    return { color: s.color, start, end: cursor };
+  });
 
   return (
     <Svg width={DS} height={DS}>
       <Circle cx={DCX} cy={DCY} r={DR} fill="none" stroke="#F3F4F6" strokeWidth={DSW} />
-      {segs.map((s, i) => {
-        if (s.value === 0) return null;
-        if (visibleCount === 1) {
-          return (
-            <Circle
-              key={i}
-              cx={DCX} cy={DCY} r={DR}
-              fill="none"
-              stroke={s.color}
-              strokeWidth={DSW}
-            />
-          );
-        }
-        const segLen = (s.value / total) * DC;
-        const dashOffset = DC * 0.25 - startPos;
-        startPos += segLen;
-        return (
-          <Circle
-            key={i}
-            cx={DCX} cy={DCY} r={DR}
-            fill="none"
-            stroke={s.color}
-            strokeWidth={DSW}
-            strokeDasharray={`${Math.max(0, segLen - 3)} ${DC}`}
-            strokeDashoffset={dashOffset}
-            strokeLinecap="butt"
-          />
-        );
-      })}
+      {activeSegs.length === 1 ? (
+        <Circle cx={DCX} cy={DCY} r={DR} fill="none" stroke={activeSegs[0].color} strokeWidth={DSW} />
+      ) : arcSegs.map((s, idx) => (
+        <Path
+          key={idx}
+          d={arcPath(DCX, DCY, DR, s.start, s.end)}
+          stroke={s.color}
+          strokeWidth={DSW}
+          fill="none"
+          strokeLinecap="butt"
+        />
+      ))}
       <SvgText x={DCX - 8} y={DCY - 4} textAnchor="middle" fontSize={24} fontWeight="800" fill="#111928">
         {nominalPct}
       </SvgText>
