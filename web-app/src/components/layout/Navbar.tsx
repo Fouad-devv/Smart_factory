@@ -59,7 +59,7 @@ export default function Navbar() {
               <Thermometer className="w-4 h-4 text-white" strokeWidth={2.5} />
             </div>
             <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              Smart<span className="text-blue-600 dark:text-blue-400">Factory</span>
+              CC<span className="text-blue-600 dark:text-blue-400"> Monitoring</span>
             </span>
           </Link>
 

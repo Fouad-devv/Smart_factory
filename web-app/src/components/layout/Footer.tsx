@@ -14,7 +14,7 @@ export default function Footer() {
                 <Thermometer className="w-4 h-4 text-white" strokeWidth={2.5} />
               </div>
               <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                Smart<span className="text-blue-600 dark:text-blue-400">Factory</span>
+                CC<span className="text-blue-600 dark:text-blue-400"> Monitoring</span>
               </span>
             </div>
             <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed max-w-xs">
@@ -69,7 +69,7 @@ export default function Footer() {
 
         <div className="border-t border-slate-200 dark:border-white/5 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-slate-500 dark:text-slate-500">
-            © {year} SmartFactory. Cold Chain Intelligence Platform.
+            © {year} CC Monitoring. Cold Chain Intelligence Platform.
           </p>
           <div className="flex items-center gap-6 text-xs text-slate-500 dark:text-slate-500">
             <span>ISO-8601 audit trail</span>

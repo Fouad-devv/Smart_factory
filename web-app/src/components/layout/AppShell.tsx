@@ -261,7 +261,7 @@ export default function AppShell({ children }: AppShellProps) {
   const topPageTitle =
     PAGE_TITLES[location.pathname] ??
     Object.entries(PAGE_TITLES).find(([k]) => location.pathname.startsWith(k))?.[1] ??
-    'SmartFactory';
+    'CC Monitoring';
 
   const isActive = (path: string) => {
     if (path === '/dashboard') return location.pathname === '/dashboard';
@@ -284,7 +284,7 @@ export default function AppShell({ children }: AppShellProps) {
               <Thermometer className="w-4 h-4 text-white" strokeWidth={2.5} />
             </div>
             <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-              Smart<span className="text-blue-600 dark:text-blue-400">Factory</span>
+              CC<span className="text-blue-600 dark:text-blue-400"> Monitoring</span>
             </span>
           </Link>
         )}
