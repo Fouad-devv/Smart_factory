@@ -58,19 +58,41 @@
 
       <div class="cc-brand__features">
         <div class="cc-brand__feature">
-          <span class="cc-brand__feature-icon">🌡️</span>
+          <span class="cc-brand__feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+              <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+            </svg>
+          </span>
           <span>Temperature Monitoring</span>
         </div>
         <div class="cc-brand__feature">
-          <span class="cc-brand__feature-icon">🔔</span>
+          <span class="cc-brand__feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </span>
           <span>Instant Alerts</span>
         </div>
         <div class="cc-brand__feature">
-          <span class="cc-brand__feature-icon">📊</span>
+          <span class="cc-brand__feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6"  y1="20" x2="6"  y2="14"/>
+            </svg>
+          </span>
           <span>Quality Analytics</span>
         </div>
         <div class="cc-brand__feature">
-          <span class="cc-brand__feature-icon">🚛</span>
+          <span class="cc-brand__feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+              <rect x="1" y="3" width="15" height="13" rx="1"/>
+              <path d="M16 8h4l3 5v3h-7V8z"/>
+              <circle cx="5.5"  cy="18.5" r="2.5"/>
+              <circle cx="18.5" cy="18.5" r="2.5"/>
+            </svg>
+          </span>
           <span>Fleet Tracking</span>
         </div>
       </div>

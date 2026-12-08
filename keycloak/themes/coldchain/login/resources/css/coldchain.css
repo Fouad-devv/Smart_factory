@@ -215,15 +215,19 @@ input, button { outline: none; }
 }
 
 .cc-brand__feature-icon {
-  font-size: 18px;
   width: 36px;
   height: 36px;
   background: rgba(255,255,255,.15);
+  border: 1px solid rgba(255,255,255,.2);
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.cc-brand__feature-icon svg {
+  display: block;
 }
 
 /* Decorative circles */
