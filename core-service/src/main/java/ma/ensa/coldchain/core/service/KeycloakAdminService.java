@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
@@ -28,6 +29,7 @@ public class KeycloakAdminService {
     @Value("${keycloak.admin.password}") private String adminPassword;
 
     private final ColdUnitRepository units;
+    private final UnitAssignmentQueue assignments;
     private final RestTemplate rest = new RestTemplate();
     private final ObjectMapper  mapper = new ObjectMapper();
 
@@ -127,10 +129,15 @@ public class KeycloakAdminService {
 
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> listKeycloakUsers() {
-        ResponseEntity<List> resp = rest.exchange(
-            usersUrl() + "?max=200", HttpMethod.GET,
-            new HttpEntity<>(authHeaders()), List.class);
-        List<Map<String, Object>> users = resp.getBody() != null ? resp.getBody() : List.of();
+        List<Map<String, Object>> users = new ArrayList<>();
+        final int pageSize = 200;
+        while (true) {
+            var resp = rest.exchange(usersUrl() + "?first=" + users.size() + "&max=" + pageSize,
+                    HttpMethod.GET, new HttpEntity<>(authHeaders()), List.class);
+            List<Map<String, Object>> page = Objects.requireNonNull(resp.getBody());
+            users.addAll(page);
+            if (page.size() < pageSize) break;
+        }
 
         for (Map<String, Object> user : users) {
             String id = (String) user.get("id");
@@ -140,8 +147,10 @@ public class KeycloakAdminService {
         return users;
     }
 
+    @Transactional
     public String createKeycloakUser(String username, String email,
                                      String firstName, String lastName, String role, List<String> selection) {
+        assignments.lock();
         var assigned = resolveUnits(role, selection);
         ensureAssignmentProfile();
         Map<String, Object> payload = new HashMap<>();
@@ -185,9 +194,12 @@ public class KeycloakAdminService {
         return e.getMessage();
     }
 
+    @Transactional
     public void updateKeycloakUser(String userId, String email,
                                    String firstName, String lastName,
                                    String role, boolean enabled, List<String> selection) {
+        assignments.lock();
+        if (selection == null) applyPendingUnitAssignments(userId);
         ensureAssignmentProfile();
         var existing = getKeycloakUser(userId);
         @SuppressWarnings("unchecked")
@@ -211,9 +223,14 @@ public class KeycloakAdminService {
             updateRole(userId, role);
         }
         rest.put(url, new HttpEntity<>(payload, authHeaders()));
+        assignments.updateDeviceAssignments(userId, assigned);
+        assignments.clear(userId);
     }
 
+    @Transactional
     public void deleteKeycloakUser(String userId) {
+        assignments.lock();
+        assignments.clear(userId);
         rest.exchange(usersUrl() + "/" + userId, HttpMethod.DELETE,
             new HttpEntity<>(authHeaders()), Void.class);
     }
@@ -227,6 +244,45 @@ public class KeycloakAdminService {
         user.put("role", getPrimaryRole(userId));
         includeAssignments(user);
         return user;
+    }
+
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public void applyPendingUnitAssignments(String id) {
+        assignments.lock();
+        Map<String, Object> user;
+        try {
+            user = getKeycloakUser(id);
+        } catch (HttpClientErrorException.NotFound removed) {
+            assignments.clear(id);
+            return;
+        }
+        String role = (String) user.get("role");
+        var additions = assignments.codes(id, role);
+        if (!additions.isEmpty()) {
+            List<String> result;
+            if ("DRIVER".equals(role)) {
+                result = List.of(additions.getLast());
+            } else if ("OPERATOR".equals(role)) {
+                var codes = new TreeSet<>((List<String>) user.get("assignedUnits"));
+                codes.addAll(additions);
+                result = List.copyOf(codes);
+            } else {
+                result = resolveUnits(role, List.of());
+            }
+            ensureAssignmentProfile();
+            var attributes = new HashMap<>((Map<String, Object>) user.getOrDefault("attributes", Map.of()));
+            attributes.put("assigned_units", result);
+            // Keycloak processes a profile update as a replacement, including standard fields.
+            var profile = new HashMap<String, Object>();
+            for (String field : List.of("username", "firstName", "lastName", "email", "emailVerified")) {
+                if (user.containsKey(field)) profile.put(field, user.get(field));
+            }
+            profile.put("attributes", attributes);
+            rest.put(usersUrl() + "/" + id, new HttpEntity<>(profile, authHeaders()));
+            assignments.updateDeviceAssignments(id, result);
+        }
+        assignments.clear(id);
     }
 
     // ── Password ─────────────────────────────────────────────────────────────
@@ -268,19 +324,15 @@ public class KeycloakAdminService {
 
     @SuppressWarnings("unchecked")
     private String getPrimaryRole(String userId) {
-        try {
-            ResponseEntity<List> resp = rest.exchange(
-                usersUrl() + "/" + userId + "/role-mappings/realm",
-                HttpMethod.GET, new HttpEntity<>(authHeaders()), List.class);
-            List<Map<String, Object>> roles = resp.getBody() != null ? resp.getBody() : List.of();
-            return roles.stream()
-                .map(r -> (String) r.get("name"))
-                .filter(APP_ROLES::contains)
-                .findFirst()
-                .orElse("");
-        } catch (Exception e) {
-            return "";
-        }
+        ResponseEntity<List> resp = rest.exchange(
+            usersUrl() + "/" + userId + "/role-mappings/realm",
+            HttpMethod.GET, new HttpEntity<>(authHeaders()), List.class);
+        List<Map<String, Object>> roles = resp.getBody() != null ? resp.getBody() : List.of();
+        return roles.stream()
+            .map(r -> (String) r.get("name"))
+            .filter(APP_ROLES::contains)
+            .findFirst()
+            .orElse("");
     }
 
     private void assignRole(String userId, String roleName) {

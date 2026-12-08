@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LineChart,
   Line,
@@ -23,7 +23,9 @@ import {
   Zap,
   Clock,
 } from 'lucide-react';
-import { fetchUnit, fetchReadings, fetchPrediction } from '../api/units';
+import { toast } from 'sonner';
+import { useKeycloak } from '../auth/KeycloakContext';
+import { activateUnit, fetchUnitSensors, fetchUnit, fetchReadings, fetchPrediction } from '../api/units';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -70,12 +72,30 @@ export default function UnitDetailPage() {
   const [range, setRange] = useState<Range>('6h');
 
   const unitId = Number(id);
+  const { user } = useKeycloak();
+  const isAdmin = user?.roles.includes('ADMIN');
+  const queryClient = useQueryClient();
 
   const { data: unit, isLoading: unitLoading } = useQuery({
     queryKey: ['unit', unitId],
     queryFn: () => fetchUnit(unitId),
     enabled: !!id,
+    refetchInterval: query => query.state.data?.status === 'OFFLINE' ? 5000 : 30_000,
   });
+
+  const { data: sensors } = useQuery({
+    queryKey: ['unit-sensors', unitId],
+    queryFn: () => fetchUnitSensors(unitId),
+    enabled: !!isAdmin && unit?.status === 'OFFLINE',
+    refetchInterval: unit?.status === 'OFFLINE' ? 5000 : false,
+  });
+  const activate = useMutation({
+    mutationFn: activateUnit,
+    onSuccess: () => toast.success('Sensor created. Waiting for its first reading.'),
+    onError: () => toast.error('Activation failed. Refresh the unit and try again.'),
+    onSettled: (_data, _error, id) => queryClient.invalidateQueries({ queryKey: ['unit-sensors', id] }),
+  });
+  const waitingForReading = unit?.status === 'OFFLINE' && sensors?.some(s => s.simulatorManaged && !s.lastEvent);
 
   const since = useMemo(() => {
     const d = new Date();
@@ -87,7 +107,7 @@ export default function UnitDetailPage() {
     queryKey: ['readings', unitId, since],
     queryFn: () => fetchReadings(unitId, since, 500),
     enabled: !!id,
-    refetchInterval: 60_000,
+    refetchInterval: query => query.state.data?.length === 0 ? 5000 : 60_000,
   });
 
   const { data: predictions, isLoading: predLoading } = useQuery({
@@ -101,16 +121,14 @@ export default function UnitDetailPage() {
     if (!readings) return [];
     return readings
       .slice()
-      .sort((a, b) => a.ts - b.ts)
+      .reverse()
       .map(r => ({
         time: formatAxisTime(r.ts),
         temp: r.temperature,
       }));
   }, [readings]);
 
-  const latestReading = readings && readings.length > 0
-    ? readings.reduce((a, b) => (a.ts > b.ts ? a : b))
-    : null;
+  const latestReading = readings?.[0];
 
   const latestPrediction =
     predictions && predictions.length > 0 ? predictions[0] : null;
@@ -178,13 +196,31 @@ export default function UnitDetailPage() {
                 )}
               </div>
             </div>
-            <button
-              onClick={() => refetch()}
-              className="self-start flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <RefreshCw className={cn('w-4 h-4', readingsLoading && 'animate-spin')} />
-              Refresh
-            </button>
+            <div className="flex flex-wrap items-start gap-4">
+              {isAdmin && unit.status === 'OFFLINE' && sensors?.length === 0 && (
+                <div>
+                  <button
+                    type="button"
+                    disabled={activate.isPending}
+                    onClick={() => activate.mutate(unitId)}
+                    className="btn-primary disabled:opacity-60"
+                  >
+                    {activate.isPending ? 'Activating…' : 'Activate unit'}
+                  </button>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Creates a simulated temperature and humidity sensor.</p>
+                </div>
+              )}
+              {isAdmin && waitingForReading && (
+                <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Waiting for the first sensor reading…</p>
+              )}
+              <button
+                onClick={() => refetch()}
+                className="self-start flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <RefreshCw className={cn('w-4 h-4', readingsLoading && 'animate-spin')} />
+                Refresh
+              </button>
+            </div>
           </div>
         </div>
       ) : (

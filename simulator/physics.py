@@ -16,6 +16,7 @@ class FailureScenario(str, Enum):
 class UnitPhysics:
     unit_code: str
     site: str
+    sensor_code: str
     target_temp: float          # °C setpoint
     ambient_temp: float = 22.0  # °C ambient
     current_temp: float = None  # °C, initialized to target_temp
@@ -98,11 +99,11 @@ class UnitPhysics:
 # 7 cold units across 2 sites
 def create_default_units() -> list[UnitPhysics]:
     return [
-        UnitPhysics("CF-A", "site-casablanca", target_temp=5.0, k_froid=0.30),
-        UnitPhysics("CF-B", "site-casablanca", target_temp=5.0, k_froid=0.30),
-        UnitPhysics("UNIT-003", "site-casablanca", target_temp=-18.0, k_froid=0.12, ambient_temp=22.0),
-        UnitPhysics("UNIT-004", "site-casablanca", target_temp=15.0, k_froid=0.10),
-        UnitPhysics("UNIT-005", "site-rabat",      target_temp=4.0,  k_froid=0.17),
-        UnitPhysics("UNIT-006", "site-rabat",      target_temp=-18.0, k_froid=0.11, ambient_temp=22.0),
-        UnitPhysics("T-03", "casa", target_temp=5.0, current_temp=6.0, k_froid=0.30),
+        UnitPhysics("CF-A", "site-casablanca", "SEN-100", target_temp=5.0, k_froid=0.30),
+        UnitPhysics("CF-B", "site-casablanca", "SEN-101", target_temp=5.0, k_froid=0.30),
+        UnitPhysics("UNIT-003", "site-casablanca", "SEN-102", target_temp=-18.0, k_froid=0.12, ambient_temp=22.0),
+        UnitPhysics("UNIT-004", "site-casablanca", "SEN-103", target_temp=15.0, k_froid=0.10),
+        UnitPhysics("UNIT-005", "site-rabat", "SEN-104", target_temp=4.0,  k_froid=0.17),
+        UnitPhysics("UNIT-006", "site-rabat", "SEN-105", target_temp=-18.0, k_froid=0.11, ambient_temp=22.0),
+        UnitPhysics("T-03", "casa", "SEN-106", target_temp=5.0, current_temp=6.0, k_froid=0.30),
     ]

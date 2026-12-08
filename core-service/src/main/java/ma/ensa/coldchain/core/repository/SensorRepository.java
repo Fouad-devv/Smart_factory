@@ -10,6 +10,19 @@ import java.util.Optional;
 @Repository
 public interface SensorRepository extends JpaRepository<Sensor, Long> {
 
+    interface SimulatorProbe {
+        String getSensorCode();
+        String getUnitCode();
+        String getSite();
+        double getTargetTemp();
+    }
+
+    @org.springframework.data.jpa.repository.Query("""
+            select s.sensorCode as sensorCode, u.unitCode as unitCode, site.code as site, u.targetTemp as targetTemp
+            from Sensor s join s.unit u join u.site site where s.simulatorManaged = true
+            """)
+    List<SimulatorProbe> simulatorInventory();
+
     Optional<Sensor> findBySensorCode(String sensorCode);
 
     List<Sensor> findByUnit_Id(Long unitId);
