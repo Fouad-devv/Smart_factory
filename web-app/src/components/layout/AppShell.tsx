@@ -270,12 +270,12 @@ export default function AppShell({ children }: AppShellProps) {
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
-      {/* Logo + collapse */}
+      {/* Logo */}
       <div
         className={cn(
           'flex items-center h-16 border-b shrink-0',
           'border-slate-200 dark:border-white/5',
-          collapsed ? 'justify-center px-4' : 'justify-between px-5'
+          collapsed ? 'justify-center px-4' : 'px-5'
         )}
       >
         {!collapsed && (
@@ -293,13 +293,6 @@ export default function AppShell({ children }: AppShellProps) {
             <Thermometer className="w-4 h-4 text-white" strokeWidth={2.5} />
           </div>
         )}
-        <button
-          onClick={() => setCollapsed(v => !v)}
-          className="hidden lg:flex w-7 h-7 rounded-lg items-center justify-center text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-        </button>
       </div>
 
       {/* Nav */}
@@ -431,11 +424,20 @@ export default function AppShell({ children }: AppShellProps) {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex flex-col shrink-0 transition-all duration-300',
+          'relative hidden lg:flex flex-col shrink-0 transition-[width] duration-300',
           'bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-white/5',
           collapsed ? 'w-[68px]' : 'w-[240px]'
         )}
       >
+        <button
+          type="button"
+          onClick={() => setCollapsed(v => !v)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          className="absolute right-0 top-16 z-20 flex h-7 w-7 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+        >
+          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+        </button>
         <SidebarContent />
       </aside>
 

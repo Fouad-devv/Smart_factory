@@ -31,6 +31,7 @@ public class Sensor {
     @Column(name = "sensor_type")
     private String sensorType;
 
+    private boolean simulatorManaged;
     private double calibrationOffset;
     @Builder.Default
     private String health = "UNKNOWN";

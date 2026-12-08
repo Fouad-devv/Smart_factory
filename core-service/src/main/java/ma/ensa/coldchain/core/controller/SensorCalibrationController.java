@@ -24,7 +24,8 @@ public class SensorCalibrationController {
         var codes = db.queryForList("SELECT u.unit_code FROM sensor s JOIN cold_unit u ON u.id=s.unit_id WHERE s.sensor_code=?",
                 String.class, code);
         if (codes.isEmpty()) return ResponseEntity.notFound().build();
-        var unit = units.lockByCode(codes.get(0)).orElseThrow();
+        var unit = units.lockByCode(codes.get(0)).orElse(null);
+        if (unit == null) return ResponseEntity.notFound().build();
         // Invalidate the comparison baseline and dwell timer when calibration changes.
         // Old measurements keep the calibration that was applied at acquisition time.
         int rows = db.update("""

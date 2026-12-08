@@ -14,7 +14,10 @@ import {
   Truck,
   Warehouse,
   Box,
+  Plus,
 } from 'lucide-react';
+import { AddUnitDialog } from '../components/AddUnitDialog';
+import { useKeycloak } from '../auth/KeycloakContext';
 import { fetchUnits } from '../api/units';
 import type { ColdUnit, UnitStatus } from '../types';
 import { StatusPill } from '../components/ui/StatusPill';
@@ -80,6 +83,9 @@ const FILTER_TABS: Array<{ label: string; value: UnitStatus | 'ALL'; icon: typeo
 ];
 
 export default function UnitsPage() {
+  const { user } = useKeycloak();
+  const [adding, setAdding] = useState(false);
+  const isAdmin = user?.roles.includes('ADMIN');
   const [filter, setFilter] = useState<UnitStatus | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
 
@@ -114,18 +120,32 @@ export default function UnitsPage() {
             {units.length} unit{units.length !== 1 ? 's' : ''} monitored
           </p>
         </div>
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search units…"
-            className="input pl-9 py-2.5"
-          />
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="relative flex-1 min-w-40 sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search units…"
+              className="input pl-9 py-2.5"
+            />
+          </div>
+          {isAdmin && (
+            <button className="btn-primary inline-flex items-center gap-2" onClick={() => setAdding(true)}>
+              <Plus size={16} /> Add unit
+            </button>
+          )}
         </div>
       </div>
 
+      {isAdmin && adding && (
+        <AddUnitDialog onClose={() => setAdding(false)} onCreated={() => {
+          setFilter('ALL');
+          setSearch('');
+          setAdding(false);
+        }} />
+      )}
       <div className="flex flex-wrap gap-2 mb-6">
         {FILTER_TABS.map(tab => {
           const count = counts[tab.value] ?? 0;

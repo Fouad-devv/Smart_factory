@@ -49,7 +49,7 @@ export interface Reading {
 }
 
 export interface UnitSample {
-  ts: number;
+  ts: string | number;
   temperature: number;
   humidity: number;
   validSensors: number;
@@ -87,6 +87,14 @@ export interface Lot {
 }
 
 export type UserRole = 'ADMIN' | 'QUALITY_MANAGER' | 'OPERATOR' | 'DRIVER' | 'MANAGER';
+
+export const ROLE_LABEL: Record<UserRole, string> = {
+  ADMIN:           'Administrator',
+  QUALITY_MANAGER: 'Quality Manager',
+  OPERATOR:        'Warehouse Operator',
+  DRIVER:          'Driver',
+  MANAGER:         'Director',
+};
 
 export interface AuthUser {
   sub: string;

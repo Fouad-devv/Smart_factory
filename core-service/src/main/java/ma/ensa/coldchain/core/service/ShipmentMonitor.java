@@ -35,8 +35,8 @@ public class ShipmentMonitor {
         db.update("""
             INSERT INTO shipment_monitor(unit_id,cargo)
             SELECT u.id,coalesce(CAST(? AS jsonb)->u.unit_code,'[]'::jsonb) FROM cold_unit u
-            WHERE jsonb_exists(CAST(? AS jsonb),u.unit_code)
-               OR EXISTS(SELECT 1 FROM shipment_monitor m WHERE m.unit_id=u.id)
+            WHERE u.deleted_at IS NULL AND (jsonb_exists(CAST(? AS jsonb),u.unit_code)
+               OR EXISTS(SELECT 1 FROM shipment_monitor m WHERE m.unit_id=u.id))
             ON CONFLICT(unit_id) DO UPDATE SET cargo=excluded.cargo
             """, manifest.toString(), manifest.toString());
     }
@@ -239,6 +239,7 @@ public class ShipmentMonitor {
 
     @Transactional
     public void assessCompressor(ColdUnit unit, Instant sample, boolean degraded, double temp) {
+        if (units.findLockedById(unit.getId()).isEmpty()) return;
         // The timestamp guard handles repeated or delayed AI responses. An unknown assessment
         // never changes the latch. Only a window of effective cooling can rearm it.
         var rows = db.queryForList("""

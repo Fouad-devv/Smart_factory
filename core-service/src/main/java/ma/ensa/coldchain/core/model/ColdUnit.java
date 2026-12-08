@@ -19,6 +19,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "cold_unit")
+@org.hibernate.annotations.SQLRestriction("deleted_at IS NULL")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

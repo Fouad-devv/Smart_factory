@@ -1,7 +1,7 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
 import { loadAccessToken, loadRefreshToken, refreshAccessToken, getDiscovery } from '../auth/keycloak';
-import type { Alert, ColdUnit, Excursion, Lot, Prediction, UnitSample } from '../types';
+import type { Alert, ColdUnit, Excursion, Lot, Prediction, Site, UnitSample, UserRole } from '../types';
 
 const BASE_URL = (Constants.expoConfig!.extra as any).apiBaseUrl as string;
 
@@ -45,7 +45,47 @@ api.interceptors.response.use(
   }
 );
 
+export interface NewUser {
+  firstName: string;
+  lastName: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  assignedUnits: string[];
+}
+
+export async function createUser(user: NewUser): Promise<void> {
+  await api.post('/api/v1/admin/users', user);
+}
+
 // ── Cold Units ────────────────────────────────────────────────
+
+interface UnitAssignee {
+  id: string;
+  username: string;
+  role: UserRole;
+  enabled: boolean;
+  assignedUnits: string[];
+}
+
+interface NewUnit {
+  name: string;
+  unitCode: string;
+  unitType: string;
+  siteId: number;
+  targetTemp: number;
+  assigneeIds: string[];
+}
+
+export const adminUnitsApi = {
+  sites: (): Promise<Site[]> => api.get('/api/v1/admin/units/sites').then(r => r.data),
+  users: (): Promise<UnitAssignee[]> => api.get('/api/v1/admin/users').then(r => r.data),
+  create: (unit: NewUnit): Promise<{ unitCode: string; assignmentsSynced: boolean }> =>
+    api.post('/api/v1/admin/units', unit).then(r => r.data),
+  activate: (id: number): Promise<{ sensorCode: string }> =>
+    api.post(`/api/v1/admin/units/${id}/activate`).then(r => r.data),
+  remove: async (id: number): Promise<void> => { await api.delete(`/api/v1/admin/units/${id}`); },
+};
 
 export const unitsApi = {
   list: (): Promise<ColdUnit[]> =>
@@ -53,6 +93,9 @@ export const unitsApi = {
 
   get: (id: string): Promise<ColdUnit> =>
     api.get(`/api/v1/units/${id}`).then(r => r.data),
+
+  sensors: (id: number): Promise<{ sensorCode: string; simulatorManaged: boolean; lastEvent: string | null }[]> =>
+    api.get(`/api/v1/units/${id}/sensors`).then(r => r.data),
 
   readings: (unitId: string | number, hours = 6): Promise<UnitSample[]> => {
     const since = new Date(Date.now() - hours * 3_600_000).toISOString();

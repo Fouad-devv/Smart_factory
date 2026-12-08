@@ -7,6 +7,7 @@ export interface UserDto {
   firstName: string;
   lastName: string;
   role: string;
+  assignedUnits: string[];
   enabled: boolean;
 }
 
@@ -31,6 +32,7 @@ export async function createUser(body: {
   firstName: string;
   lastName: string;
   role: string;
+  assignedUnits: string[];
 }): Promise<UserDto> {
   const { data } = await apiClient.post<UserDto>('/api/v1/admin/users', body);
   return data;
@@ -38,7 +40,7 @@ export async function createUser(body: {
 
 export async function updateUser(
   id: string,
-  body: { email: string; firstName: string; lastName: string; role: string; enabled: boolean }
+  body: { email: string; firstName: string; lastName: string; role: string; assignedUnits: string[]; enabled: boolean }
 ): Promise<UserDto> {
   const { data } = await apiClient.put<UserDto>(`/api/v1/admin/users/${id}`, body);
   return data;

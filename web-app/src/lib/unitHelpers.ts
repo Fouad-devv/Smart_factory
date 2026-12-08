@@ -49,7 +49,7 @@ export function unitTypeLucideIcon(type: string | null | undefined): string {
   const lower = (type ?? '').toLowerCase();
   if (lower.includes('freezer'))                             return 'Snowflake';
   if (lower.includes('refrigerator') || lower.includes('fridge')) return 'Thermometer';
-  if (lower.includes('truck'))                               return 'Truck';
+  if (lower === 'vehicle' || lower.includes('truck'))                               return 'Truck';
   if (lower.includes('room'))                                return 'Warehouse';
   return 'Box';
 }
@@ -58,7 +58,7 @@ export function unitTypeLabel(type: string | null | undefined): string {
   const lower = (type ?? '').toLowerCase();
   if (lower.includes('freezer'))                             return 'Freezer';
   if (lower.includes('refrigerator') || lower.includes('fridge')) return 'Refrigerator';
-  if (lower.includes('truck'))                               return 'Truck';
+  if (lower === 'vehicle' || lower.includes('truck'))                               return 'Truck';
   if (lower.includes('room'))                                return 'Cold Room';
   return type ?? 'Unit';
 }

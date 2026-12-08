@@ -6,6 +6,8 @@ import { Svg, Polyline, Line, Text as SvgText } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { useRoute } from '@react-navigation/native';
 import dayjs from 'dayjs';
+import UnitAdminActions from '../components/UnitAdminActions';
+import { useAuth } from '../auth/AuthContext';
 import { unitsApi } from '../services/api';
 import type { Prediction, UnitSample } from '../types';
 
@@ -109,20 +111,25 @@ function TempChart({ data, tMin, tMax }: ChartProps) {
 
 // ── Main screen ────────────────────────────────────────────────
 
+function sampleTime(ts: UnitSample['ts']) {
+  return typeof ts === 'number' ? dayjs.unix(ts) : dayjs(ts);
+}
+
 export default function UnitDetailScreen() {
+  const { user } = useAuth();
   const route   = useRoute<any>();
   const unitId  = route.params?.unitId as number;
 
   const { data: unit, isLoading: unitLoading } = useQuery({
     queryKey: ['unit', unitId],
     queryFn:  () => unitsApi.get(String(unitId)),
-    refetchInterval: 10_000,
+    refetchInterval: query => query.state.data?.status === 'OFFLINE' ? 5000 : 10_000,
   });
 
   const { data: readings = [], isLoading: readingsLoading } = useQuery<UnitSample[]>({
     queryKey: ['readings', unitId],
     queryFn:  () => unitsApi.readings(unitId, 6),
-    refetchInterval: 30_000,
+    refetchInterval: query => query.state.data?.length === 0 ? 5000 : 30_000,
   });
 
   const { data: predictions = [] } = useQuery({
@@ -144,8 +151,8 @@ export default function UnitDetailScreen() {
 
   const chartData = readings
     .slice()
-    .sort((a, b) => a.ts - b.ts)
-    .map(r => ({ x: dayjs(r.ts * 1000).toDate(), y: r.temperature }));
+    .reverse()
+    .map(r => ({ x: sampleTime(r.ts).toDate(), y: r.temperature }));
 
   const pred30 = predictions.find((p: Prediction) => p.horizon === 30);
 
@@ -190,13 +197,15 @@ export default function UnitDetailScreen() {
       {/* Current status */}
       <View style={styles.infoCard}>
         <Text style={styles.sectionTitle}>Current Status</Text>
+        <Row label="Monitoring" value={{ ok: 'Nominal', OFFLINE: 'Offline', AT_RISK: 'At risk', EXCURSION: 'Excursion' }[unit.status]} />
         <Row label="Humidity"
              value={latest?.humidity != null ? `${latest.humidity.toFixed(0)} %` : '—'} />
         <Row label="Last reading"
-             value={latest?.ts ? dayjs(latest.ts * 1000).format('HH:mm:ss') : '—'} />
+             value={latest?.ts ? sampleTime(latest.ts).format('HH:mm:ss') : '—'} />
         <Row label="Unit type" value={unit.unitType ?? '—'} />
         <Row label="Target temp" value={unit.targetTemp != null ? `${unit.targetTemp} °C` : '—'} />
       </View>
+      {user?.roles.includes('ADMIN') && <UnitAdminActions key={unit.id} unit={unit} />}
     </ScrollView>
   );
 }

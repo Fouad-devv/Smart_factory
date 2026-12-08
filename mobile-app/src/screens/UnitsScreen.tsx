@@ -5,6 +5,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../auth/AuthContext';
 import { unitsApi } from '../services/api';
 import type { ColdUnit } from '../types';
 
@@ -21,6 +22,7 @@ const UNIT_TYPE_ICON: Record<string, string> = {
   freezer:         'snow-outline',
   refrigerator:    'thermometer-outline',
   truck:           'car-outline',
+  vehicle:         'car-outline',
   controlled_room: 'business-outline',
 };
 
@@ -58,6 +60,7 @@ function UnitRow({ unit, onPress }: { unit: ColdUnit; onPress: () => void }) {
 }
 
 export default function UnitsScreen() {
+  const { user } = useAuth();
   const navigation = useNavigation<any>();
 
   const { data: units = [], isLoading, refetch } = useQuery<ColdUnit[]>({
@@ -76,6 +79,11 @@ export default function UnitsScreen() {
       keyExtractor={u => String(u.id)}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={isLoading} onRefresh={async () => { await refetch(); }} tintColor={BRAND} />}
+      ListHeaderComponent={user?.roles.includes('ADMIN') ? (
+        <TouchableOpacity accessibilityRole="button" style={styles.addButton} onPress={() => navigation.navigate('AddUnit')}>
+          <Text style={styles.addLabel}>Add unit</Text>
+        </TouchableOpacity>
+      ) : undefined}
       renderItem={({ item }) => (
         <UnitRow
           unit={item}
@@ -91,6 +99,8 @@ export default function UnitsScreen() {
 
 const styles = StyleSheet.create({
   list: { padding: 16, backgroundColor: '#F3F4F6' },
+  addButton: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44, paddingHorizontal: 16, marginBottom: 12, borderRadius: 10, backgroundColor: BRAND },
+  addLabel: { color: 'white', fontWeight: '700' },
   card: {
     backgroundColor: '#fff', borderRadius: 16, padding: 14,
     marginBottom: 10, borderLeftWidth: 4,

@@ -3,7 +3,7 @@ package ma.ensa.coldchain.core.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import ma.ensa.coldchain.core.service.CargoRange;
 import lombok.RequiredArgsConstructor;
-import ma.ensa.coldchain.core.config.DriverAccess;
+import ma.ensa.coldchain.core.config.UnitAccess;
 import ma.ensa.coldchain.core.model.ColdUnit;
 import ma.ensa.coldchain.core.model.Sensor;
 import ma.ensa.coldchain.core.repository.ColdUnitRepository;
@@ -34,6 +34,7 @@ public class UnitController {
     public List<ma.ensa.coldchain.core.repository.UnitSampleRepository.Sample> samples(@PathVariable long id,
             @org.springframework.web.bind.annotation.RequestParam(defaultValue="100") int limit,
             @org.springframework.web.bind.annotation.RequestParam(required=false) java.time.Instant since) {
+        if (!coldUnitRepository.existsById(id)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
         return samples.recent(id, since == null ? java.time.Instant.now().minusSeconds(21600) : since,
                 Math.max(1, Math.min(limit, 5000)));
     }
@@ -56,8 +57,8 @@ public class UnitController {
     @GetMapping
     public ResponseEntity<List<ColdUnit>> listUnits(HttpServletRequest request) {
         var all = coldUnitRepository.findAll();
-        if (DriverAccess.isDriver(request)) {
-            all = all.stream().filter(u -> DriverAccess.units(request).contains(u.getUnitCode())).toList();
+        if (UnitAccess.isUnitScoped(request)) {
+            all = all.stream().filter(u -> UnitAccess.units(request).contains(u.getUnitCode())).toList();
         }
         return ResponseEntity.ok(all.stream().map(this::withBounds).toList());
     }
@@ -77,6 +78,7 @@ public class UnitController {
      */
     @GetMapping("/{id}/sensors")
     public ResponseEntity<List<Sensor>> getSensors(@PathVariable Long id) {
+        if (!coldUnitRepository.existsById(id)) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(sensorRepository.findByUnit_Id(id));
     }
 

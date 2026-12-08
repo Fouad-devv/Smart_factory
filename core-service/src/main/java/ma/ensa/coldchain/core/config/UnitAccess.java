@@ -12,17 +12,19 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Component
 @RequiredArgsConstructor
-public class DriverAccess implements HandlerInterceptor, WebMvcConfigurer {
+public class UnitAccess implements HandlerInterceptor, WebMvcConfigurer {
     private final JdbcTemplate db;
 
-    public static boolean isDriver(HttpServletRequest request) {
+    public static boolean isUnitScoped(HttpServletRequest request) {
         String roles = request.getHeader("X-User-Roles");
-        return roles != null && List.of(roles.split(",")).contains("DRIVER");
+        if (roles == null) return false;
+        var assignedRoles = List.of(roles.split(","));
+        return assignedRoles.contains("DRIVER") || assignedRoles.contains("OPERATOR");
     }
 
+    @SuppressWarnings("unchecked")
     public static List<String> units(HttpServletRequest request) {
-        String units = request.getHeader("X-Assigned-Units");
-        return units == null ? List.of() : List.of(units.split(","));
+        return (List<String>) request.getAttribute("activeAssignedUnits");
     }
 
     @Override
@@ -32,9 +34,15 @@ public class DriverAccess implements HandlerInterceptor, WebMvcConfigurer {
 
     @Override
     public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {
-        if (!isDriver(req)) return true;
+        if (!isUnitScoped(req)) return true;
+        // A token from before a unit deletion can still carry its old assignment.
+        var codes = db.queryForList("""
+                SELECT unit_code FROM cold_unit
+                WHERE deleted_at IS NULL AND unit_code=ANY(string_to_array(?, ','))
+                """, String.class, req.getHeader("X-Assigned-Units"));
+        req.setAttribute("activeAssignedUnits", codes);
         String path = req.getRequestURI().substring("/api/v1/".length());
-        if (List.of("units","alerts","alerts/push-tokens").contains(path)) return true;
+        if (List.of("units","alerts","alerts/push-tokens","excursions").contains(path)) return true;
         String[] parts = path.split("/");
         String id = null;
         String table = "cold_unit";

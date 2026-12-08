@@ -10,6 +10,8 @@ import {
   deleteUser,
   type UserDto,
 } from '../api/admin';
+import { fetchUnits } from '../api/units';
+import type { ColdUnit } from '../types';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { cn } from '../lib/cn';
@@ -45,13 +47,66 @@ interface AddModalProps extends ModalProps {
   onSuccess: () => void;
 }
 
+function isScoped(role: string) {
+  return role === 'DRIVER' || role === 'OPERATOR';
+}
+
+function useUnitAssignment(role: Role, initial: string[] = []) {
+  const [selection, setSelection] = useState(initial);
+  const scoped = isScoped(role);
+  const catalogue = useQuery({ queryKey: ['units'], queryFn: fetchUnits, enabled: scoped });
+  const eligible = (catalogue.data ?? []).filter(unit => {
+    const vehicle = ['vehicle', 'truck'].includes(unit.unitType?.toLowerCase());
+    return role === 'DRIVER' ? vehicle : !vehicle;
+  });
+  const assignedUnits = scoped ? selection.filter(code => eligible.some(u => u.unitCode === code)) : [];
+  const valid = !scoped || (catalogue.isSuccess && (role === 'DRIVER' ? assignedUnits.length === 1 : assignedUnits.length > 0));
+  return { eligible, assignedUnits, setSelection, valid, catalogue };
+}
+
+function AssignmentField({ role, assignment }: { role: Role; assignment: ReturnType<typeof useUnitAssignment> }) {
+  const { eligible, assignedUnits, setSelection, catalogue } = assignment;
+  if (!isScoped(role)) return <p className="text-sm text-slate-500">This role has access to all units.</p>;
+  const driver = role === 'DRIVER';
+  const label = driver ? 'Assigned truck' : 'Assigned units';
+  const description = (unit: ColdUnit) => unit.unitCode + ' — ' + unit.name;
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium">{label} <span className="text-red-500">*</span></legend>
+      {catalogue.isError ? (
+        <button type="button" className="text-sm underline" onClick={() => catalogue.refetch()}>Could not load units. Retry</button>
+      ) : catalogue.isPending ? <p className="text-sm">Loading units…</p>
+        : !eligible.length ? <p className="text-sm">No eligible units available.</p>
+        : driver ? (
+          <select className="input" aria-label={label} value={assignedUnits[0] ?? ''}
+            onChange={e => setSelection(e.target.value ? [e.target.value] : [])}>
+            <option value="">Select a truck</option>
+            {eligible.map(u => <option key={u.unitCode} value={u.unitCode}>{description(u)}</option>)}
+          </select>
+        ) : (
+          <div className="max-h-36 space-y-2 overflow-y-auto">
+            {eligible.map(u => (
+              <label key={u.unitCode} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={assignedUnits.includes(u.unitCode)}
+                  onChange={e => setSelection(e.target.checked ? [...assignedUnits, u.unitCode] : assignedUnits.filter(code => code !== u.unitCode))} />
+                {description(u)}
+              </label>
+            ))}
+          </div>
+        )}
+    </fieldset>
+  );
+}
+
 function AddUserModal({ onClose, onSuccess }: AddModalProps) {
   const [form, setForm] = useState({
     firstName: '', lastName: '', email: '', username: '', role: 'OPERATOR' as Role,
   });
 
+  const assignment = useUnitAssignment(form.role);
+
   const { mutate, isPending } = useMutation({
-    mutationFn: () => createUser(form),
+    mutationFn: () => createUser({ ...form, assignedUnits: assignment.assignedUnits }),
     onSuccess: () => {
       toast.success('User created — invite sent');
       onSuccess();
@@ -96,12 +151,16 @@ function AddUserModal({ onClose, onSuccess }: AddModalProps) {
           <input className="input" placeholder="jane.smith" {...field('username')} />
         </Field>
         <Field label="Role">
-          <select className="input" {...field('role')}>
+          <select className="input" aria-label="Role" value={form.role} onChange={e => {
+            assignment.setSelection([]);
+            setForm(f => ({ ...f, role: e.target.value as Role }));
+          }}>
             {ROLES.map(r => (
               <option key={r} value={r}>{roleLabel(r)}</option>
             ))}
           </select>
         </Field>
+        <AssignmentField role={form.role} assignment={assignment} />
         <p className="text-xs text-slate-500 dark:text-slate-400">
           A temporary password will be generated and sent to the user's email.
         </p>
@@ -110,7 +169,7 @@ function AddUserModal({ onClose, onSuccess }: AddModalProps) {
         onCancel={onClose}
         onConfirm={() => mutate()}
         loading={isPending}
-        disabled={!valid}
+        disabled={!valid || !assignment.valid}
         confirmLabel="Create & Send Invite"
       />
     </ModalShell>
@@ -131,8 +190,10 @@ function EditUserModal({ user, onClose, onSuccess }: EditModalProps) {
     enabled: user.enabled,
   });
 
+  const assignment = useUnitAssignment(form.role, user.assignedUnits);
+
   const { mutate, isPending } = useMutation({
-    mutationFn: () => updateUser(user.id, form),
+    mutationFn: () => updateUser(user.id, { ...form, assignedUnits: assignment.assignedUnits }),
     onSuccess: () => {
       toast.success('User updated');
       onSuccess();
@@ -162,12 +223,16 @@ function EditUserModal({ user, onClose, onSuccess }: EditModalProps) {
           <input className="input" type="email" {...field('email')} />
         </Field>
         <Field label="Role">
-          <select className="input" {...field('role')}>
+          <select className="input" aria-label="Role" value={form.role} onChange={e => {
+            assignment.setSelection([]);
+            setForm(f => ({ ...f, role: e.target.value as Role }));
+          }}>
             {ROLES.map(r => (
               <option key={r} value={r}>{roleLabel(r)}</option>
             ))}
           </select>
         </Field>
+        <AssignmentField role={form.role} assignment={assignment} />
         <label className="flex items-center gap-3 cursor-pointer select-none">
           <div
             onClick={() => setForm(f => ({ ...f, enabled: !f.enabled }))}
@@ -192,7 +257,7 @@ function EditUserModal({ user, onClose, onSuccess }: EditModalProps) {
         onCancel={onClose}
         onConfirm={() => mutate()}
         loading={isPending}
-        disabled={!form.firstName.trim() || !form.lastName.trim() || !form.email.trim()}
+        disabled={!assignment.valid || !form.firstName.trim() || !form.lastName.trim() || !form.email.trim()}
         confirmLabel="Save Changes"
       />
     </ModalShell>
@@ -208,7 +273,7 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.18 }}
-        className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl"
+        className="relative max-h-[90dvh] overflow-y-auto w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl"
       >
         <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-white/5">
           <h3 className="text-base font-bold text-slate-900 dark:text-white">{title}</h3>
@@ -368,6 +433,9 @@ function UserRow({
                 : user.username}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-500 truncate">{user.email}</p>
+            <p className="text-xs text-slate-500">
+              {isScoped(user.role) ? user.assignedUnits?.join(', ') || 'No assigned units' : 'All units'}
+            </p>
           </div>
         </div>
 
