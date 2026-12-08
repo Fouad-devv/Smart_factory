@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -18,6 +18,7 @@ import {
   Activity,
   MapPin,
   RefreshCw,
+  Trash2,
   TrendingUp,
   Target,
   Zap,
@@ -25,7 +26,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useKeycloak } from '../auth/KeycloakContext';
-import { activateUnit, fetchUnitSensors, fetchUnit, fetchReadings, fetchPrediction } from '../api/units';
+import type { ColdUnit } from '../types';
+import { activateUnit, deleteUnit, fetchUnitSensors, fetchUnit, fetchReadings, fetchPrediction } from '../api/units';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -94,6 +96,21 @@ export default function UnitDetailPage() {
     onSuccess: () => toast.success('Sensor created. Waiting for its first reading.'),
     onError: () => toast.error('Activation failed. Refresh the unit and try again.'),
     onSettled: (_data, _error, id) => queryClient.invalidateQueries({ queryKey: ['unit-sensors', id] }),
+  });
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const remove = useMutation({
+    mutationFn: deleteUnit,
+    onSuccess: (_result, deletedId) => {
+      queryClient.setQueryData<ColdUnit[]>(['units'], units => units?.filter(item => item.id !== deletedId));
+      for (const key of ['unit', 'unit-sensors', 'unit-latest', 'readings', 'predictions']) {
+        queryClient.removeQueries({ queryKey: [key, deletedId] });
+      }
+      for (const key of ['units', 'admin-users', 'audit']) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      toast.success('Unit deleted');
+      navigate('/units', { replace: true });
+    },
   });
   const waitingForReading = unit?.status === 'OFFLINE' && sensors?.some(s => s.simulatorManaged && !s.lastEvent);
 
@@ -212,6 +229,33 @@ export default function UnitDetailPage() {
               )}
               {isAdmin && waitingForReading && (
                 <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Waiting for the first sensor reading…</p>
+              )}
+              {isAdmin && (
+                <>
+                  <button type="button" disabled={activate.isPending}
+                    onClick={() => { remove.reset(); deleteDialog.current?.showModal(); }}
+                    className="flex items-center gap-2 text-sm text-red-600 hover:underline dark:text-red-400">
+                    <Trash2 className="h-4 w-4" /> Delete unit
+                  </button>
+                  <dialog ref={deleteDialog} aria-labelledby="delete-unit-title" aria-describedby="delete-unit-description"
+                    onCancel={event => { if (remove.isPending) event.preventDefault(); }}
+                    className="surface m-auto w-[min(28rem,94vw)] rounded-2xl p-6 backdrop:bg-black/50 dark:text-white">
+                    <h2 id="delete-unit-title" className="text-lg font-bold">Delete {unit.name} ({unit.unitCode})?</h2>
+                    <p id="delete-unit-description" className="my-4 text-sm">
+                      Monitoring will stop and user assignments will be removed. Past readings and audit history will be kept.
+                      This unit code cannot be reused.
+                    </p>
+                    {remove.isError && <p role="alert" className="mb-4 text-sm text-red-600">Could not confirm deletion. Check the Units list before retrying.</p>}
+                    <div className="flex justify-end gap-3">
+                      <button type="button" autoFocus disabled={remove.isPending} className="btn-secondary"
+                        onClick={() => deleteDialog.current?.close()}>Cancel</button>
+                      <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(unitId)}
+                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+                        {remove.isPending ? 'Deleting…' : 'Delete unit'}
+                      </button>
+                    </div>
+                  </dialog>
+                </>
               )}
               <button
                 onClick={() => refetch()}

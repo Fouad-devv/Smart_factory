@@ -33,6 +33,13 @@ public class AdminUnitController {
         return new ActivatedUnit(provisioning.activate(id, audit.extractUsername(request)).getSensorCode());
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long id, HttpServletRequest request) {
+        provisioning.delete(id, audit.extractUsername(request));
+        provisioning.syncAssignments();
+    }
+
     @PostMapping
     public ResponseEntity<CreatedUnit> create(@RequestBody UnitProvisioningService.NewUnit input, HttpServletRequest request) {
         var unit = provisioning.create(input, audit.extractUsername(request));

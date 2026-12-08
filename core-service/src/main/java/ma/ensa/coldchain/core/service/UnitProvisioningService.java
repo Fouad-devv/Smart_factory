@@ -43,7 +43,7 @@ public class UnitProvisioningService {
             throw bad("Select a site and enter a target temperature.");
         var site = sites.findById(input.siteId()).orElseThrow(() -> bad("Unknown site."));
         assignments.lock();
-        if (units.findByUnitCode(code).isPresent())
+        if (units.codeInUse(code))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That unit code already exists.");
         var selected = new HashSet<>(input.assigneeIds() == null ? Set.<String>of() : input.assigneeIds());
         String eligibleRole = input.unitType().equals("vehicle") ? "DRIVER" : "OPERATOR";
@@ -83,6 +83,24 @@ public class UnitProvisioningService {
         audit.log("UNIT_ACTIVATED", "UNIT", String.valueOf(unitId), actor,
                 "Provisioned simulated sensor " + sensor.getSensorCode() + " for " + unit.getUnitCode());
         return sensor;
+    }
+
+    @Transactional
+    public void delete(long unitId, String actor) {
+        assignments.lock();
+        var unit = units.findLockedById(unitId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown unit."));
+        String code = unit.getUnitCode();
+        var users = keycloak.listKeycloakUsers();
+        db.update("UPDATE cold_unit SET deleted_at=now() WHERE id=?", unitId);
+        db.update("DELETE FROM pending_unit_assignment WHERE unit_code=?", code);
+        for (var user : users) {
+            if (((List<?>) user.get("assignedUnits")).contains(code)) {
+                assignments.add((String) user.get("id"), (String) user.get("role"), code);
+            }
+        }
+        db.update("UPDATE push_token SET assigned_units=array_remove(assigned_units, ?) WHERE ?=ANY(assigned_units)", code, code);
+        audit.log("UNIT_DELETED", "UNIT", String.valueOf(unitId), actor, "Deleted " + code + " (" + unit.getName() + ")");
     }
 
     @Scheduled(fixedDelay = 15000)

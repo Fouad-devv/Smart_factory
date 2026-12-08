@@ -77,7 +77,7 @@ public class AlertController {
         String assigned = request.getHeader("X-Assigned-Units");
         db.update("""
             INSERT INTO push_token(user_id,token,quality_manager,assigned_units)
-            VALUES(?,?,?,string_to_array(?,','))
+            VALUES(?,?,?,ARRAY(SELECT unit_code FROM cold_unit WHERE deleted_at IS NULL AND unit_code=ANY(string_to_array(?,','))))
             ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,
             quality_manager=excluded.quality_manager, assigned_units=excluded.assigned_units
             """, userId, token, roles != null && List.of(roles.split(",")).contains("QUALITY_MANAGER"),

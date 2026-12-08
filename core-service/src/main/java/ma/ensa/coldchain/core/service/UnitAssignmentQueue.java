@@ -24,8 +24,18 @@ public class UnitAssignmentQueue {
     }
 
     public List<String> codes(String id, String role) {
-        return db.queryForList("SELECT unit_code FROM pending_unit_assignment WHERE user_id=? AND role=? ORDER BY id",
+        return db.queryForList("""
+                SELECT p.unit_code FROM pending_unit_assignment p JOIN cold_unit u USING(unit_code)
+                WHERE p.user_id=? AND p.role=? AND u.deleted_at IS NULL ORDER BY p.id
+                """,
                 String.class, id, role);
+    }
+
+    public List<String> deletedCodes(String id) {
+        return db.queryForList("""
+                SELECT p.unit_code FROM pending_unit_assignment p JOIN cold_unit u USING(unit_code)
+                WHERE p.user_id=? AND u.deleted_at IS NOT NULL
+                """, String.class, id);
     }
 
     public void clear(String id) {

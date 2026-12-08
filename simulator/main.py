@@ -21,11 +21,12 @@ if os.getenv("SIMULATOR_SEED"):
     np.random.seed(int(os.environ["SIMULATOR_SEED"]))
 
 # Global state
-units: Dict[str, UnitPhysics] = {u.unit_code: u for u in create_default_units()}
+default_units = {u.unit_code: u for u in create_default_units()}
+units: Dict[str, UnitPhysics] = {}
 publish_interval = int(os.getenv("PUBLISH_INTERVAL_SECONDS", "30"))  # 30s between readings
 
-default_unit_codes = tuple(units)
-inventory_url = os.getenv("CORE_URL", "http://core:8081").rstrip("/") + "/internal/simulator/sensors"
+seed_sensors = ",".join(unit.sensor_code for unit in default_units.values())
+inventory_url = os.getenv("CORE_URL", "http://core:8081").rstrip("/") + f"/internal/simulator/sensors?seedSensors={seed_sensors}"
 
 
 def discover_units():
@@ -36,10 +37,11 @@ def discover_units():
             with urlopen(inventory_url, timeout=3) as response:
                 probes = json.load(response)
             current = units
-            updated = {code: current[code] for code in default_unit_codes}
+            updated = {}
             for probe in probes:
                 code = probe["unitCode"]
-                if code in default_unit_codes:
+                if code in default_units:
+                    updated[code] = default_units[code]
                     continue
                 previous = current.get(code)
                 if previous and previous.sensor_code == probe["sensorCode"]:

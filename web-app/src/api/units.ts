@@ -61,3 +61,7 @@ export async function activateUnit(id: number) {
   const { data } = await apiClient.post<{ sensorCode: string }>(`/api/v1/admin/units/${id}/activate`);
   return data;
 }
+
+export async function deleteUnit(id: number): Promise<void> {
+  await apiClient.delete(`/api/v1/admin/units/${id}`);
+}

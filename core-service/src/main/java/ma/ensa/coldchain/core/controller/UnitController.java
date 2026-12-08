@@ -32,6 +32,7 @@ public class UnitController {
     public List<ma.ensa.coldchain.core.repository.UnitSampleRepository.Sample> samples(@PathVariable long id,
             @org.springframework.web.bind.annotation.RequestParam(defaultValue="100") int limit,
             @org.springframework.web.bind.annotation.RequestParam(required=false) java.time.Instant since) {
+        if (!coldUnitRepository.existsById(id)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
         return samples.recent(id, since == null ? java.time.Instant.now().minusSeconds(21600) : since,
                 Math.max(1, Math.min(limit, 5000)));
     }
@@ -75,6 +76,7 @@ public class UnitController {
      */
     @GetMapping("/{id}/sensors")
     public ResponseEntity<List<Sensor>> getSensors(@PathVariable Long id) {
+        if (!coldUnitRepository.existsById(id)) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(sensorRepository.findByUnit_Id(id));
     }
 

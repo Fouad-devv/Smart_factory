@@ -259,12 +259,14 @@ public class KeycloakAdminService {
         }
         String role = (String) user.get("role");
         var additions = assignments.codes(id, role);
-        if (!additions.isEmpty()) {
+        var removals = assignments.deletedCodes(id);
+        if (!additions.isEmpty() || !removals.isEmpty()) {
+            var codes = new TreeSet<>((List<String>) user.get("assignedUnits"));
+            codes.removeAll(removals);
             List<String> result;
             if ("DRIVER".equals(role)) {
-                result = List.of(additions.getLast());
+                result = additions.isEmpty() ? List.copyOf(codes) : List.of(additions.getLast());
             } else if ("OPERATOR".equals(role)) {
-                var codes = new TreeSet<>((List<String>) user.get("assignedUnits"));
                 codes.addAll(additions);
                 result = List.copyOf(codes);
             } else {

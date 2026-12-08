@@ -19,9 +19,9 @@ public interface SensorRepository extends JpaRepository<Sensor, Long> {
 
     @org.springframework.data.jpa.repository.Query("""
             select s.sensorCode as sensorCode, u.unitCode as unitCode, site.code as site, u.targetTemp as targetTemp
-            from Sensor s join s.unit u join u.site site where s.simulatorManaged = true
+            from Sensor s join s.unit u join u.site site where s.simulatorManaged = true or s.sensorCode in :seedSensors
             """)
-    List<SimulatorProbe> simulatorInventory();
+    List<SimulatorProbe> simulatorInventory(@org.springframework.data.repository.query.Param("seedSensors") List<String> seedSensors);
 
     Optional<Sensor> findBySensorCode(String sensorCode);
 

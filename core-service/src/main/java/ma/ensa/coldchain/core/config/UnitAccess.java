@@ -22,9 +22,9 @@ public class UnitAccess implements HandlerInterceptor, WebMvcConfigurer {
         return assignedRoles.contains("DRIVER") || assignedRoles.contains("OPERATOR");
     }
 
+    @SuppressWarnings("unchecked")
     public static List<String> units(HttpServletRequest request) {
-        String units = request.getHeader("X-Assigned-Units");
-        return units == null ? List.of() : List.of(units.split(","));
+        return (List<String>) request.getAttribute("activeAssignedUnits");
     }
 
     @Override
@@ -35,6 +35,12 @@ public class UnitAccess implements HandlerInterceptor, WebMvcConfigurer {
     @Override
     public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {
         if (!isUnitScoped(req)) return true;
+        // A token from before a unit deletion can still carry its old assignment.
+        var codes = db.queryForList("""
+                SELECT unit_code FROM cold_unit
+                WHERE deleted_at IS NULL AND unit_code=ANY(string_to_array(?, ','))
+                """, String.class, req.getHeader("X-Assigned-Units"));
+        req.setAttribute("activeAssignedUnits", codes);
         String path = req.getRequestURI().substring("/api/v1/".length());
         if (List.of("units","alerts","alerts/push-tokens","excursions").contains(path)) return true;
         String[] parts = path.split("/");

@@ -23,6 +23,7 @@ import java.util.Map;
 @Service
 public class AiClientService {
 
+    private final org.springframework.transaction.support.TransactionTemplate transactions;
     private final ShipmentMonitor shipments;
     private final RestTemplate restTemplate;
     private final String aiBaseUrl;
@@ -31,11 +32,13 @@ public class AiClientService {
     private final PredictionRepository predictionRepo;
 
     public AiClientService(
+            org.springframework.transaction.support.TransactionTemplate transactions,
             ShipmentMonitor shipments, RestTemplate restTemplate,
             @Value("${ai.base-url}") String aiBaseUrl,
             ColdUnitRepository unitRepo,
             UnitSampleRepository samples,
             PredictionRepository predictionRepo) {
+        this.transactions = transactions;
         this.shipments = shipments;
         this.restTemplate = restTemplate;
         this.aiBaseUrl = aiBaseUrl;
@@ -114,10 +117,12 @@ public class AiClientService {
                     String eta = (String) response.get("eta_breach");
                     prediction.setBreachProbability(probability == null ? null : probability.doubleValue());
                     if (eta != null) prediction.setEtaBreach(Instant.parse(eta));
-                    predictionRepo.save(prediction);
-                    if (eta != null && probability.doubleValue() > 0.7) {
-                        shipments.warn(unit, readings.getLast().ts(), eta);
-                    }
+                    transactions.executeWithoutResult(tx -> unitRepo.findLockedById(unit.getId()).ifPresent(active -> {
+                        predictionRepo.save(prediction);
+                        if (eta != null && probability.doubleValue() > 0.7) {
+                            shipments.warn(active, readings.getLast().ts(), eta);
+                        }
+                    }));
                     log.debug("Prediction saved for unit={} predictedTemp={}", unit.getUnitCode(),
                             prediction.getPredictedTemp());
                 }

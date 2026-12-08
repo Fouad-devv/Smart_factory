@@ -16,5 +16,7 @@ public interface ColdUnitRepository extends JpaRepository<ColdUnit, Long> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     Optional<ColdUnit> findLockedById(Long id);
 
-    Optional<ColdUnit> findByUnitCode(String unitCode);
+    @org.springframework.data.jpa.repository.Query(value =
+            "SELECT EXISTS(SELECT 1 FROM cold_unit WHERE unit_code=:code)", nativeQuery = true)
+    boolean codeInUse(@org.springframework.data.repository.query.Param("code") String code);
 }
