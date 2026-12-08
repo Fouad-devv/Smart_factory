@@ -1,7 +1,7 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
 import { loadAccessToken, loadRefreshToken, refreshAccessToken, getDiscovery } from '../auth/keycloak';
-import type { Alert, ColdUnit, Excursion, Lot, Prediction, UnitSample } from '../types';
+import type { Alert, ColdUnit, Excursion, Lot, Prediction, UnitSample, UserRole } from '../types';
 
 const BASE_URL = (Constants.expoConfig!.extra as any).apiBaseUrl as string;
 
@@ -44,6 +44,19 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+export interface NewUser {
+  firstName: string;
+  lastName: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  assignedUnits: string[];
+}
+
+export async function createUser(user: NewUser): Promise<void> {
+  await api.post('/api/v1/admin/users', user);
+}
 
 // ── Cold Units ────────────────────────────────────────────────
 

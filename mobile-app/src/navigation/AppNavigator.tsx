@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../auth/AuthContext';
+import AddUserScreen from '../screens/AddUserScreen';
 import LoginScreen           from '../screens/LoginScreen';
 import DashboardScreen       from '../screens/DashboardScreen';
 import UnitsScreen           from '../screens/UnitsScreen';
@@ -82,6 +83,9 @@ function AppStack() {
     <Stack.Navigator>
       <Stack.Screen name="Main"            component={MainTabs}            options={{ headerShown: false }} />
       <Stack.Screen name="UnitDetail"      component={UnitDetailScreen}    options={{ title: 'Unit Detail',     ...HEADER }} />
+      {user?.roles.includes('ADMIN') && (
+        <Stack.Screen name="AddUser" component={AddUserScreen} options={{ title: 'Add user', ...HEADER }} />
+      )}
       {user?.roles.includes('QUALITY_MANAGER') && (
         <Stack.Screen name="QualityDecision" component={QualityDecisionScreen} options={{ title: 'Quality Decision', ...HEADER }} />
       )}

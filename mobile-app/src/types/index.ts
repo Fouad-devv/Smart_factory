@@ -88,6 +88,14 @@ export interface Lot {
 
 export type UserRole = 'ADMIN' | 'QUALITY_MANAGER' | 'OPERATOR' | 'DRIVER' | 'MANAGER';
 
+export const ROLE_LABEL: Record<UserRole, string> = {
+  ADMIN:           'Administrator',
+  QUALITY_MANAGER: 'Quality Manager',
+  OPERATOR:        'Warehouse Operator',
+  DRIVER:          'Driver',
+  MANAGER:         'Director',
+};
+
 export interface AuthUser {
   sub: string;
   preferred_username: string;

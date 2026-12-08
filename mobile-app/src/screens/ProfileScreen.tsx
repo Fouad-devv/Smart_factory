@@ -1,17 +1,11 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
-import type { UserRole } from '../types';
-
-const ROLE_LABEL: Record<UserRole, string> = {
-  ADMIN:           'Administrator',
-  QUALITY_MANAGER: 'Quality Manager',
-  OPERATOR:        'Warehouse Operator',
-  DRIVER:          'Driver',
-  MANAGER:         'Director',
-};
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import { ROLE_LABEL } from '../types';
 
 export default function ProfileScreen() {
+  const navigation = useNavigation<NavigationProp<{ AddUser: undefined }>>();
   const { user, logout } = useAuth();
   if (!user) return null;
 
@@ -45,6 +39,15 @@ export default function ProfileScreen() {
               </View>
             ))}
           </View>
+        </View>
+      )}
+
+      {user.roles.includes('ADMIN') && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Administration</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.chip} onPress={() => navigation.navigate('AddUser')}>
+            <Text style={styles.chipText}>Add user</Text>
+          </TouchableOpacity>
         </View>
       )}
 
