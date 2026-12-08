@@ -49,7 +49,7 @@ export interface Reading {
 }
 
 export interface UnitSample {
-  ts: number;
+  ts: string | number;
   temperature: number;
   humidity: number;
   validSensors: number;
