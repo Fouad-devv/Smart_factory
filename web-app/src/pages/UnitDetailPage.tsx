@@ -22,8 +22,12 @@ import {
   Target,
   Zap,
   Clock,
+  Package,
+  AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import { fetchUnit, fetchReadings, fetchPrediction } from '../api/units';
+import { fetchLotsByUnit } from '../api/lots';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -95,6 +99,14 @@ export default function UnitDetailPage() {
     queryFn: () => fetchPrediction(unitId),
     enabled: !!id,
     refetchInterval: 120_000,
+  });
+
+  const { data: lots, isLoading: lotsLoading } = useQuery({
+    queryKey: ['unit-lots', unitId],
+    queryFn: () => fetchLotsByUnit(unitId),
+    enabled: !!id,
+    refetchInterval: 300_000,
+    staleTime: 60_000,
   });
 
   const chartData = useMemo(() => {
@@ -406,7 +418,7 @@ export default function UnitDetailPage() {
 
       {/* Target range */}
       {unit?.targetTemp !== null && unit?.targetTemp !== undefined && (
-        <div className="surface rounded-2xl p-5">
+        <div className="surface rounded-2xl p-5 mb-4">
           <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-3 flex items-center gap-2">
             <Target className="w-4 h-4 text-blue-500" />
             Target Range
@@ -433,7 +445,93 @@ export default function UnitDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Stock lots in this unit */}
+      <div className="surface rounded-2xl p-5">
+        <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-4 flex items-center gap-2">
+          <Package className="w-4 h-4 text-indigo-500" />
+          Stock in this unit
+          {lots && lots.length > 0 && (
+            <span className="ml-auto text-xs font-medium bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">
+              {lots.length} lot{lots.length !== 1 ? 's' : ''}
+            </span>
+          )}
+        </h3>
+
+        {lotsLoading ? (
+          <div className="space-y-2">
+            {[1, 2, 3].map(i => <Skeleton key={i} className="h-10 w-full rounded-xl" />)}
+          </div>
+        ) : !lots || lots.length === 0 ? (
+          <EmptyState
+            icon={Package}
+            title="No stock"
+            description="No lots are currently stored in this unit."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-white/5">
+                  <th className="text-left pb-2 font-medium">Lot</th>
+                  <th className="text-left pb-2 font-medium">Product</th>
+                  <th className="text-left pb-2 font-medium hidden sm:table-cell">Expiry</th>
+                  <th className="text-left pb-2 font-medium hidden md:table-cell">Excursions</th>
+                  <th className="text-left pb-2 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {lots.map(lot => (
+                  <tr key={lot.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
+                    <td className="py-2.5 pr-4 font-mono text-xs text-slate-700 dark:text-slate-300">
+                      {lot.name}
+                    </td>
+                    <td className="py-2.5 pr-4 text-slate-700 dark:text-slate-300">
+                      {lot.productName}
+                    </td>
+                    <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400 hidden sm:table-cell">
+                      {lot.expirationDate
+                        ? new Date(lot.expirationDate).toLocaleDateString()
+                        : '—'}
+                    </td>
+                    <td className="py-2.5 pr-4 hidden md:table-cell">
+                      {lot.excursionCount > 0 ? (
+                        <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          {lot.excursionCount}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 dark:text-slate-500">0</span>
+                      )}
+                    </td>
+                    <td className="py-2.5">
+                      <QualityBadge status={lot.qualityStatus} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
+  );
+}
+
+function QualityBadge({ status }: { status: string }) {
+  const cfg = {
+    ok:        { label: 'OK',         cls: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400' },
+    in_review: { label: 'Quarantine', cls: 'bg-amber-100  dark:bg-amber-900/30  text-amber-700  dark:text-amber-400'  },
+    released:  { label: 'Released',   cls: 'bg-blue-100   dark:bg-blue-900/30   text-blue-700   dark:text-blue-400'   },
+    rejected:  { label: 'Rejected',   cls: 'bg-red-100    dark:bg-red-900/30    text-red-700    dark:text-red-400'    },
+  } as const;
+  const { label, cls } = cfg[status as keyof typeof cfg] ?? { label: status, cls: 'bg-slate-100 text-slate-600' };
+  return (
+    <span className={cn('inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full', cls)}>
+      {status === 'released' && <CheckCircle2 className="w-3 h-3" />}
+      {status === 'in_review' && <AlertTriangle className="w-3 h-3" />}
+      {label}
+    </span>
   );
 }
 

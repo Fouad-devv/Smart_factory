@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, TrendingUp, User, Shield, Clock } from 'lucide-react';
+import { Bell, TrendingUp, User, Shield, Clock, Package, Copy, Check } from 'lucide-react';
 import { fetchAuditLog, type AuditEntry } from '../api/admin';
 import { fromNow, formatAbsolute } from '../lib/dates';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { cn } from '../lib/cn';
 
-type FilterTab = 'ALL' | 'ALERT' | 'EXCURSION' | 'USER';
+type FilterTab = 'ALL' | 'ALERT' | 'EXCURSION' | 'USER' | 'LOT';
 
 const FILTER_TABS: Array<{ label: string; value: FilterTab }> = [
   { label: 'All',        value: 'ALL' },
   { label: 'Alerts',     value: 'ALERT' },
   { label: 'Excursions', value: 'EXCURSION' },
+  { label: 'Lots',       value: 'LOT' },
   { label: 'Users',      value: 'USER' },
 ];
 
@@ -20,6 +21,7 @@ function entityIcon(entityType: string) {
   switch (entityType?.toUpperCase()) {
     case 'ALERT':     return Bell;
     case 'EXCURSION': return TrendingUp;
+    case 'LOT':       return Package;
     case 'USER':      return User;
     default:          return Shield;
   }
@@ -31,6 +33,8 @@ function entityIconStyle(entityType: string): string {
       return 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/15';
     case 'EXCURSION':
       return 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/15';
+    case 'LOT':
+      return 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/15';
     case 'USER':
       return 'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-500/15';
     default:
@@ -43,6 +47,24 @@ function actionLabel(action: string): string {
     .split('_')
     .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(' ');
+}
+
+function CopyButton({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={() => {
+        navigator.clipboard.writeText(value).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+      className="ml-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+      title="Copy ID"
+    >
+      {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+    </button>
+  );
 }
 
 function AuditCard({ entry }: { entry: AuditEntry }) {
@@ -62,8 +84,9 @@ function AuditCard({ entry }: { entry: AuditEntry }) {
               <span className="text-sm font-semibold text-slate-900 dark:text-white">
                 {actionLabel(entry.action)}
               </span>
-              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/10">
-                #{entry.entityId}
+              <span className="inline-flex items-center text-xs font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/10 max-w-[160px] truncate">
+                #{entry.entityId?.length > 12 ? entry.entityId.slice(0, 8) + '…' : entry.entityId}
+                <CopyButton value={entry.entityId ?? ''} />
               </span>
             </div>
             <span
@@ -123,9 +146,10 @@ export default function AuditPage() {
     refetchInterval: 30_000,
   });
 
-  const filtered = (entries ?? []).filter(e =>
-    tab === 'ALL' ? true : e.entityType?.toUpperCase() === tab
-  );
+  const filtered = (entries ?? []).filter(e => {
+    if (tab === 'ALL') return true;
+    return e.entityType?.toUpperCase() === tab;
+  });
 
   return (
     <div>

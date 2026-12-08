@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.http.ResponseEntity;
@@ -24,9 +25,11 @@ import java.util.Map;
 public class SyncController {
 
     private final OdooSyncService syncService;
+    private final JdbcTemplate    db;
 
-    public SyncController(OdooSyncService syncService) {
+    public SyncController(OdooSyncService syncService, JdbcTemplate db) {
         this.syncService = syncService;
+        this.db = db;
     }
 
     // ══════════════════════════════════════════════════════════
@@ -58,8 +61,17 @@ public class SyncController {
         String subject = reviewer.getSubject();
         if (subject == null || subject.isBlank()) return ResponseEntity.status(403).build();
         String name = reviewer.getClaimAsString("preferred_username");
+        String username = name == null || name.isBlank() ? subject : name;
         syncService.applyQualityDecision(body.lot_id(), body.decision(), body.comment().strip(),
-                subject, name == null || name.isBlank() ? subject : name);
+                subject, username);
+        String action = "released".equals(body.decision()) ? "QUALITY_RELEASED" : "QUALITY_REJECTED";
+        try {
+            db.update(
+                "INSERT INTO audit_log(action, entity_type, entity_id, performed_by, details, created_at) VALUES(?,?,?,?,?,NOW())",
+                action, "LOT", String.valueOf(body.lot_id()), username,
+                body.decision() + ": " + body.comment().strip()
+            );
+        } catch (Exception ignored) {}
         return ResponseEntity.noContent().build();
     }
 
