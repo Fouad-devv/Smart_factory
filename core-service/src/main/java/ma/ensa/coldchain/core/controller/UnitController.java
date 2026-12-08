@@ -8,6 +8,7 @@ import ma.ensa.coldchain.core.model.ColdUnit;
 import ma.ensa.coldchain.core.model.Sensor;
 import ma.ensa.coldchain.core.repository.ColdUnitRepository;
 import ma.ensa.coldchain.core.repository.SensorRepository;
+import ma.ensa.coldchain.core.service.ReferenceCacheService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +28,7 @@ public class UnitController {
     private final ma.ensa.coldchain.core.service.ShipmentMonitor shipments;
 
     private final ma.ensa.coldchain.core.repository.UnitSampleRepository samples;
+    private final ReferenceCacheService referenceCacheService;
 
     @GetMapping("/{id}/samples")
     public List<ma.ensa.coldchain.core.repository.UnitSampleRepository.Sample> samples(@PathVariable long id,
@@ -86,5 +88,31 @@ public class UnitController {
         return coldUnitRepository.findById(id)
                 .map(u -> ResponseEntity.ok(Map.of("unitId", u.getId().toString(), "status", u.getStatus())))
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * GET /api/v1/units/{id}/lots — stock lots currently at this cold unit (from Odoo cache).
+     */
+    @GetMapping("/{id}/lots")
+    public ResponseEntity<List<Map<String, Object>>> getLots(@PathVariable Long id) {
+        return coldUnitRepository.findById(id).map(unit -> {
+            // Resolve the Odoo location ID: prefer the backfilled column, fall back to location cache.
+            Long odooLocId = unit.getOdooLocationId();
+            if (odooLocId == null) {
+                odooLocId = referenceCacheService.getLocations().stream()
+                        .filter(loc -> unit.getUnitCode().equals(loc.get("cold_unit_code")))
+                        .map(loc -> ((Number) loc.get("id")).longValue())
+                        .findFirst().orElse(-1L);
+            }
+            final long locId = odooLocId;
+            List<Map<String, Object>> lots = referenceCacheService.getLots().stream()
+                    .filter(lot -> {
+                        Object locRaw = lot.get("location_id");
+                        if (!(locRaw instanceof List<?> arr) || arr.isEmpty()) return false;
+                        return locId == ((Number) arr.get(0)).longValue();
+                    })
+                    .toList();
+            return ResponseEntity.ok(lots);
+        }).orElse(ResponseEntity.notFound().build());
     }
 }

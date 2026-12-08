@@ -58,7 +58,8 @@ public class OdooSyncService {
         JsonNode rows = rpc.searchRead(
             "stock.lot",
             List.of(List.of("location_id.is_cold_unit", "=", true)),
-            List.of("id", "name", "product_id", "location_id", "quality_status")
+            List.of("id", "name", "product_id", "location_id", "quality_status",
+                    "expiration_date", "excursion_count", "total_shelf_life_lost_h")
         );
         return jsonArrayToList(rows);
     }

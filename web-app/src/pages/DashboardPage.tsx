@@ -18,6 +18,7 @@ import {
   Warehouse,
   Box,
   ShieldAlert,
+  PackageSearch,
 } from 'lucide-react';
 import {
   PieChart,
@@ -28,6 +29,7 @@ import {
 } from 'recharts';
 import { fetchUnits, fetchReadings } from '../api/units';
 import { fetchAlerts } from '../api/alerts';
+import { fetchLotStats } from '../api/lots';
 import type { ColdUnit, UnitStatus, Alert } from '../types';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -472,6 +474,13 @@ export default function DashboardPage() {
     refetchInterval: 15_000,
   });
 
+  const { data: lotStats, isLoading: lotStatsLoading } = useQuery({
+    queryKey: ['lot-stats'],
+    queryFn: fetchLotStats,
+    refetchInterval: 300_000,
+    staleTime: 60_000,
+  });
+
   const unitsList = units ?? [];
   const totalUnits = unitsList.length;
   const openAlerts = alerts?.length ?? 0;
@@ -527,6 +536,15 @@ export default function DashboardPage() {
       accent: 'bg-purple-500/50',
       loading: unitsLoading,
     },
+    {
+      icon: PackageSearch,
+      label: 'Lots quarantined',
+      value: lotStats?.quarantined ?? 0,
+      iconColor: 'text-amber-600 dark:text-amber-400',
+      iconBg: 'bg-amber-50 dark:bg-amber-500/10',
+      accent: 'bg-amber-500/50',
+      loading: lotStatsLoading,
+    },
   ] as const;
 
   return (
@@ -553,7 +571,7 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI row */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
         {kpis.map(k => (
           <KpiCard
             key={k.label}

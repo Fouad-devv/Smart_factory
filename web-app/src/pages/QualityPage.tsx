@@ -197,7 +197,7 @@ export default function QualityPage() {
                   <MapPin className="w-4 h-4 text-slate-400 dark:text-slate-500 mt-0.5 shrink-0" />
                   <div>
                     <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">Location</p>
-                    <p className="text-sm text-slate-900 dark:text-white">{lot.locationCode}</p>
+                    <p className="text-sm text-slate-900 dark:text-white">{lot.locationName}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2">

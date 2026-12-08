@@ -316,3 +316,37 @@ services:
     depends_on:
       mosquitto:
         condition: service_healthy
+
+  # One-shot seed script — run once to populate Odoo reference data.
+  # Usage: docker compose run --rm odoo-seed
+  odoo-seed:
+    build:
+      context: ./odoo-seed
+      dockerfile: Dockerfile
+      extra_hosts:
+        - "pypi.org:151.101.0.223"
+        - "files.pythonhosted.org:151.101.0.223"
+    container_name: coldchain-odoo-seed
+    restart: "no"
+    environment:
+      ODOO_HOST: ${ODOO_HOST:-odoo}
+      ODOO_PORT: ${ODOO_PORT:-8069}
+      ODOO_DB: ${ODOO_DB_NAME:-odoo}
+      ODOO_ADMIN_USER: ${ODOO_TECH_USER}
+      ODOO_ADMIN_PASSWORD: ${ODOO_TECH_PASSWORD}
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DB: ${COLDCHAIN_DB:-coldchain_db}
+      PG_USER: ${POSTGRES_USER}
+      PG_PASS: ${POSTGRES_PASSWORD}
+    networks:
+      - coldchain-net
+    depends_on:
+      odoo:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    profiles:
+      - seed

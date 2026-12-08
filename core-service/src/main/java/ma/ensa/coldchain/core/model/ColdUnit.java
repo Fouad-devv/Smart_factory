@@ -54,6 +54,15 @@ public class ColdUnit {
     @Builder.Default
     private String status = "ok";
 
+    @Column(name = "odoo_location_id")
+    private Long odooLocationId;
+
+    @Column(name = "odoo_equipment_id")
+    private Long odooEquipmentId;
+
+    @Column(name = "odoo_vehicle_id")
+    private Long odooVehicleId;
+
     @ManyToOne
     @JoinColumn(name = "site_id")
     private Site site;

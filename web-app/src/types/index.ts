@@ -74,10 +74,18 @@ export interface Lot {
   id: number;
   name: string;
   productName: string;
-  locationCode: string;
-  expirationDate: string;
+  locationName: string;
   qualityStatus: 'ok' | 'in_review' | 'released' | 'rejected';
+  expirationDate: string | null;
   excursionCount: number;
+  shelfLifeLostH: number;
+}
+
+export interface LotStats {
+  total: number;
+  quarantined: number;
+  released: number;
+  rejected: number;
 }
 
 export type UserRole = 'ADMIN' | 'QUALITY_MANAGER' | 'OPERATOR' | 'DRIVER' | 'MANAGER';
